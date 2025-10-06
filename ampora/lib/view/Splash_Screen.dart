@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:ampora/Home_Screen.dart';
+import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:flutter/material.dart';
 
 class AmporaSplashScreen extends StatefulWidget {
@@ -72,9 +72,9 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
 
     // Navigate to HomeScreen
     if (mounted) {
-      await Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen()));
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => BottomnavigationScreen()),
+      );
     }
   }
 
