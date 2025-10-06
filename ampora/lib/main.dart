@@ -1,5 +1,4 @@
-import 'package:ampora/Home_Screen.dart';
-import 'package:ampora/Splash_Screen.dart';
+import 'package:ampora/view/Splash_Screen.dart';
 import 'package:flutter/material.dart';
 
 void main() {
