@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:ampora/view/BottomNavigation_Screen.dart';
+import 'package:ampora/view/Login_Screen.dart';
 import 'package:flutter/material.dart';
 
 class AmporaSplashScreen extends StatefulWidget {
@@ -72,9 +72,9 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
 
     // Navigate to HomeScreen
     if (mounted) {
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => BottomnavigationScreen()),
-      );
+      await Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => LoginPage()));
     }
   }
 
@@ -82,7 +82,9 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
   void dispose() {
     _logoController.dispose();
     _progressController.dispose();
-    for (var c in _lineControllers) c.dispose();
+    for (var c in _lineControllers) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -103,6 +105,7 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
               gradient: LinearGradient(
                 colors: [
                   Colors.transparent,
+
                   Colors.purpleAccent.withOpacity(opacity),
                   Colors.transparent,
                 ],
@@ -149,7 +152,11 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
     );
   }
 
-  Widget _buildLogo(double size) {
+  Widget _buildLogo(double screenWidth, double screenHeight) {
+    // Determine a responsive size
+    final minSide = min(screenWidth, screenHeight);
+    final logoSize = minSide * 0.2; // 20% of smaller side
+
     return AnimatedBuilder(
       animation: _logoController,
       builder: (context, child) {
@@ -158,24 +165,27 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
           child: Transform.scale(
             scale: _scaleAnimation.value,
             child: Container(
-              width: size,
-              height: size,
+              width: logoSize,
+              height: logoSize,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                image: DecorationImage(
+                  image: AssetImage("assets/images/logoimg.png"),
+                  fit: BoxFit.contain,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF9B5DE5).withOpacity(0.6),
-                    blurRadius: 30,
-                    spreadRadius: 5,
+                    color: const Color.fromARGB(
+                      255,
+                      242,
+                      175,
+                      255,
+                    ).withOpacity(0.2),
+                    blurRadius: 12,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: Icon(Icons.bolt, color: Colors.white, size: size * 0.5),
             ),
           ),
         );
@@ -188,7 +198,6 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
     final minSide = min(screenWidth, screenHeight);
-    final logoSize = minSide * 0.2;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C0E),
@@ -209,7 +218,7 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildLogo(logoSize),
+                _buildLogo(screenHeight, screenWidth),
                 SizedBox(height: screenHeight * 0.03),
                 Text(
                   "AMPORA",

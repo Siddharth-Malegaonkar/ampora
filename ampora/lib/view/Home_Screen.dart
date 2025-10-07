@@ -1,3 +1,5 @@
+import 'package:ampora/view/BatterySwap_Screen.dart';
+import 'package:ampora/view/ChargingStations_Screen.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart'; // For icons similar to lucide-react
 
@@ -21,6 +23,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double screenWidth = MediaQuery.of(context).size.width;
     return Scaffold(
       backgroundColor: Color(0xFF0C0C0E),
       body: SafeArea(
@@ -31,6 +34,7 @@ class HomeScreen extends StatelessWidget {
             children: [
               // hey NAME header
               Container(
+                width: screenWidth,
                 padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -184,7 +188,15 @@ class HomeScreen extends StatelessWidget {
                             // Book Charging
                             Expanded(
                               child: GestureDetector(
-                                onTap: () {},
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) {
+                                        return ChargingStationsScreen();
+                                      },
+                                    ),
+                                  );
+                                },
                                 child: Container(
                                   padding: EdgeInsets.all(16),
                                   decoration: BoxDecoration(
@@ -228,7 +240,16 @@ class HomeScreen extends StatelessWidget {
                             // Swap Battery
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => {},
+                                onTap:
+                                    () => {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) {
+                                            return BatterySwapScreen();
+                                          },
+                                        ),
+                                      ),
+                                    },
                                 child: Container(
                                   padding: EdgeInsets.all(16),
                                   decoration: BoxDecoration(
@@ -261,6 +282,7 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             SizedBox(width: 12),
+
                             // Find Station
                             Expanded(
                               child: GestureDetector(
