@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -8,8 +9,504 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  int? _selectedIndex; // track clicked box index
+
   @override
   Widget build(BuildContext context) {
-    return const Placeholder();
+    return Scaffold(
+      backgroundColor: const Color(0xFF0C0C0E),
+      body: Stack(
+        children: [
+          // 🔹 Blurred Gradient Background
+          Center(
+            child: Container(
+              width: 500,
+              height: 800,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26843500),
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF9B5DE5).withOpacity(0.25),
+                    Colors.transparent,
+                  ],
+                  radius: 1.2,
+                  center: Alignment.center,
+                ),
+              ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 120, sigmaY: 120),
+                child: Container(color: Colors.transparent),
+              ),
+            ),
+          ),
+
+          // 🔹 Scrollable Content
+          ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
+            children: [
+              // Profile Row
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          image: const DecorationImage(
+                            image: AssetImage("assets/images/download.jpg"),
+                            fit: BoxFit.cover,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF9B5DE5).withOpacity(0.4),
+                              blurRadius: 15,
+                              spreadRadius: 4,
+                              offset: const Offset(0, 0),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.green,
+                        ),
+                        padding: const EdgeInsets.all(6),
+                        child: const Icon(
+                          Icons.edit,
+                          size: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 18),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      SizedBox(
+                        width: 220,
+                        height: 44,
+                        child: Text(
+                          "Sharvil",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontFamily: "Arimo",
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.3,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      SizedBox(
+                        width: 200,
+                        height: 26,
+                        child: Text(
+                          "sharvil@ampora.com",
+                          style: TextStyle(
+                            color: Color(0xFFC4C4C4),
+                            fontSize: 16,
+                            fontFamily: "Arimo",
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 40),
+
+              // Info Boxes
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildInfoBox(
+                    Icons.bolt,
+                    const Color(0xFF9B5DE5),
+                    "24",
+                    "Sessions",
+                  ),
+                  _buildInfoBox(
+                    Icons.battery_charging_full,
+                    Colors.green,
+                    "8",
+                    "Swaps",
+                  ),
+                  _buildInfoBox(
+                    Icons.monetization_on,
+                    Colors.lightBlueAccent,
+                    "1.2K",
+                    "Coins",
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 40),
+
+              // My Vehicle
+              const Text(
+                "My Vehicle",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontFamily: "Arimo",
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Vehicle Card (Clickable)
+              GestureDetector(
+                onTap: () => setState(() => _selectedIndex = 0),
+                child: Container(
+                  width: 366.8,
+                  height: 226.99,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    border: Border.all(
+                      color:
+                          _selectedIndex == 0
+                              ? const Color(0xFF9B5DE5).withOpacity(
+                                0.9,
+                              ) // brighten purple border
+                              : Colors.transparent,
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.25),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(
+                            Icons.directions_car,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            "Tesla Model 3",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontFamily: "Arimo",
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Spacer(),
+                          Icon(
+                            Icons.chevron_right,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        "Reg: MH 12 AB 1234",
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                          fontFamily: "Arimo",
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        "VIN: 5YJE31EA1KF123456",
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                          fontFamily: "Arimo",
+                        ),
+                      ),
+                      const Spacer(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildStatBox("Battery Health", "98%"),
+                          _buildStatBox("Total Range", "315 km"),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 40),
+
+              // Account Section
+              const Text(
+                "Account",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontFamily: "Arimo",
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Account Boxes
+              Column(
+                children: [
+                  _buildAccountBox(
+                    index: 1,
+                    bgColor: const Color(0x339B5DE5),
+                    icon: Icons.battery_charging_full,
+                    iconColor: const Color(0xFF9B5DE5),
+                    title: "Battery Swap & Wallet",
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAccountBox(
+                    index: 2,
+                    bgColor: const Color(0x3300E5FF),
+                    icon: Icons.settings,
+                    iconColor: const Color(0xFF00E5FF),
+                    title: "Settings & Preferences",
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAccountBox(
+                    index: 3,
+                    bgColor: const Color(0x334ADE80),
+                    icon: Icons.help_outline,
+                    iconColor: const Color(0xFF4ADE80),
+                    title: "Help & Support",
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 40),
+
+              // 🔹 Sign Out Box
+              GestureDetector(
+                onTap: () => setState(() => _selectedIndex = 4),
+                child: Container(
+                  width: 366.8,
+                  height: 51.2,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color:
+                          _selectedIndex == 4
+                              ? const Color(0xFF9B5DE5).withOpacity(
+                                0.9,
+                              ) // brighter purple border
+                              : const Color(0xFF9B5DE5),
+                      width: 1.6,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.logout, color: Colors.white, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        "SIGN OUT",
+                        style: TextStyle(
+                          fontFamily: "Arimo",
+                          fontSize: 16,
+                          height: 1.5,
+                          letterSpacing: 0.4,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // 🔹 Footer
+              const Center(
+                child: Column(
+                  children: [
+                    Text(
+                      "AMPORA v1.0.0",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFamily: "Arimo",
+                        color: Color(0xFFC4C4C4),
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      "Powering the future of mobility",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFamily: "Arimo",
+                        color: Color(0xFFC4C4C4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Info Box
+  Widget _buildInfoBox(
+    IconData icon,
+    Color iconColor,
+    String count,
+    String label,
+  ) {
+    return Container(
+      width: 110,
+      height: 150,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1F),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFF9B5DE5).withOpacity(0.3),
+          width: 0.8,
+        ),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Icon(icon, color: iconColor, size: 20),
+          const Spacer(),
+          Text(
+            count,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              fontFamily: "Arimo",
+            ),
+          ),
+          const Spacer(),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFC4C4C4),
+              fontSize: 13,
+              fontFamily: "Arimo",
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  // Stat Box
+  Widget _buildStatBox(String title, String value) {
+    return Container(
+      width: 150,
+      height: 68,
+      padding: const EdgeInsets.only(top: 12, left: 12, right: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontFamily: "Arimo",
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontFamily: "Arimo",
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Account Box (click highlight)
+  Widget _buildAccountBox({
+    required int index,
+    required Color bgColor,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+  }) {
+    return GestureDetector(
+      onTap: () => setState(() => _selectedIndex = index),
+      child: Container(
+        width: 366.8,
+        height: 69.6,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A1F),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color:
+                _selectedIndex == index
+                    ? const Color(0xFF9B5DE5).withOpacity(
+                      0.9,
+                    ) // brighten purple border
+                    : const Color(0xFF9B5DE5).withOpacity(0.2),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Center(child: Icon(icon, size: 20, color: iconColor)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontFamily: "Arimo",
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -1,7 +1,7 @@
 import 'dart:developer';
 import 'package:ampora/view/ChatBot_Screen.dart';
 import 'package:ampora/view/Map_Screen.dart';
-import 'package:ampora/view/Notification_Screen.dart';
+import 'package:ampora/view/Alerts_Screen.dart';
 import 'package:ampora/view/Profile_Screen.dart';
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
@@ -80,7 +80,7 @@ class _BottomnavigationScreenState extends State<BottomnavigationScreen> {
       case 2:
         return ChatbotScreen();
       case 3:
-        return NotificationScreen();
+        return AlertsScreen();
       case 4:
         return ProfileScreen();
       default:
