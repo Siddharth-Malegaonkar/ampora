@@ -7,10 +7,15 @@ environment:
   sdk: ^3.7.2
 
 dependencies:
+  adaptive_theme: ^3.7.2
   flutter:
     sdk: flutter
   flutter_svg: ^2.2.1
+  google_maps_flutter: ^2.13.1
+  location: ^8.0.1
   lucide_icons: ^0.257.0
+  permission_handler: ^12.0.1
+  sliding_up_panel: ^2.0.0+1
 
 dev_dependencies:
   flutter_test:
