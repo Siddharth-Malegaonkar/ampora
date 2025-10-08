@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:ampora/view/VehicleDetail_Screen.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -9,7 +10,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  int? _selectedIndex; // track clicked box index
+  int? selectedIndex; // track clicked box index
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: const Color(0xFF0C0C0E),
       body: Stack(
         children: [
-          // 🔹 Blurred Gradient Background
+          //  Blurred Gradient Background
           Center(
             child: Container(
               width: 500,
@@ -40,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
 
-          // 🔹 Scrollable Content
+          //  Scrollable Content
           ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
             children: [
@@ -122,9 +123,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
 
-              const SizedBox(height: 40),
+              SizedBox(height: 40),
 
-              // Info Boxes
+              //Info Boxes
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -165,7 +166,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // Vehicle Card (Clickable)
               GestureDetector(
-                onTap: () => setState(() => _selectedIndex = 0),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) {
+                        return VehicleDetailsScreen();
+                      },
+                    ),
+                  );
+                  setState(() {});
+                },
                 child: Container(
                   width: 366.8,
                   height: 226.99,
@@ -179,7 +189,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     border: Border.all(
                       color:
-                          _selectedIndex == 0
+                          selectedIndex == 0
                               ? const Color(0xFF9B5DE5).withOpacity(
                                 0.9,
                               ) // brighten purple border
@@ -299,9 +309,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 40),
 
-              // 🔹 Sign Out Box
+              //  Sign Out Box
               GestureDetector(
-                onTap: () => setState(() => _selectedIndex = 4),
+                onTap: () => setState(() => selectedIndex = 4),
                 child: Container(
                   width: 366.8,
                   height: 51.2,
@@ -309,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color:
-                          _selectedIndex == 4
+                          selectedIndex == 4
                               ? const Color(0xFF9B5DE5).withOpacity(
                                 0.9,
                               ) // brighter purple border
@@ -339,7 +349,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 20),
 
-              // 🔹 Footer
+              //  Footer
               const Center(
                 child: Column(
                   children: [
@@ -391,7 +401,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           const SizedBox(height: 10),
-          Icon(icon, color: iconColor, size: 20),
+          Icon(icon, color: iconColor, size: 35),
           const Spacer(),
           Text(
             count,
@@ -462,7 +472,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String title,
   }) {
     return GestureDetector(
-      onTap: () => setState(() => _selectedIndex = index),
+      onTap: () => setState(() => selectedIndex = index),
       child: Container(
         width: 366.8,
         height: 69.6,
@@ -472,7 +482,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color:
-                _selectedIndex == index
+                selectedIndex == index
                     ? const Color(0xFF9B5DE5).withOpacity(
                       0.9,
                     ) // brighten purple border
