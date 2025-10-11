@@ -1,5 +1,8 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sliding_up_panel/sliding_up_panel.dart';
 
@@ -11,70 +14,168 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  late GoogleMapController _mapController;
+  GoogleMapController? _mapController;
   bool _locationPermissionGranted = false;
+  Position? _currentPosition;
 
   bool charging = true;
   bool swapping = true;
   bool solar = true;
 
-  final Set<Marker> _markers = {};
   final PanelController _panelController = PanelController();
+
+  final List<Map<String, dynamic>> allStations = [
+    {
+      'name': "EV Pulse Point",
+      'position': const LatLng(18.5204, 73.8567),
+      'price': "₹12/kWh",
+      'available': "4/6",
+      'type': "charge",
+      'color': const Color(0xFF9B5DE5),
+      'markerId': const MarkerId('charge1'),
+    },
+    {
+      'name': "Solar Hub Station",
+      'position': const LatLng(19.9975, 73.7898),
+      'price': "₹10/kWh",
+      'available': "2/4",
+      'type': "solar",
+      'color': const Color(0xFF4ADE80),
+      'markerId': const MarkerId('solar1'),
+    },
+    {
+      'name': "Quick Swap Center",
+      'position': const LatLng(19.0760, 72.8777),
+      'price': "₹150/swap",
+      'available': "8/10",
+      'type': "swap",
+      'color': const Color(0xFF00E5FF),
+      'markerId': const MarkerId('swap1'),
+    },
+    {
+      'name': "Express Swap Station",
+      'position': const LatLng(19.09, 72.88),
+      'price': "₹140/swap",
+      'available': "5/12",
+      'type': "swap",
+      'color': const Color(0xFF00E5FF),
+      'markerId': const MarkerId('swap2'),
+    },
+  ];
+
+  Set<Marker> _markers = {};
+  List<Map<String, dynamic>> filteredStations = [];
 
   @override
   void initState() {
     super.initState();
-    _addMarkers();
+    _initializeMarkers();
+    filteredStations = List.from(allStations);
     _requestLocationPermission();
   }
 
   Future<void> _requestLocationPermission() async {
     var status = await Permission.location.request();
-    if (status.isGranted) {
-      setState(() => _locationPermissionGranted = true);
-    } else {
-      print("Location permission denied!");
+    if (!status.isGranted) {
+      log("Location permission denied!");
+      return;
     }
+
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      log("Location services are disabled.");
+      return;
+    }
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        log("Location permission denied");
+        return;
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      log("Location permissions are permanently denied");
+      return;
+    }
+
+    _locationPermissionGranted = true;
+    _currentPosition = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
+    setState(() {});
   }
 
-  void _addMarkers() {
-    _markers.addAll([
-      Marker(
-        markerId: const MarkerId('charge1'),
-        position: const LatLng(18.5204, 73.8567),
-        infoWindow: const InfoWindow(
-          title: "EV Pulse Point",
-          snippet: "₹12/kWh",
-        ),
-        onTap: () => _panelController.open(),
-      ),
-      Marker(
-        markerId: const MarkerId('swap1'),
-        position: const LatLng(19.0760, 72.8777),
-        infoWindow: const InfoWindow(
-          title: "Quick Swap Center",
-          snippet: "₹150/swap",
-        ),
-        onTap: () => _panelController.open(),
-      ),
-      Marker(
-        markerId: const MarkerId('solar1'),
-        position: const LatLng(19.9975, 73.7898),
-        infoWindow: const InfoWindow(
-          title: "Solar Hub Station",
-          snippet: "₹10/kWh",
-        ),
-        onTap: () => _panelController.open(),
-      ),
-    ]);
+  void _initializeMarkers() {
+    _markers =
+        allStations.map((station) {
+          return Marker(
+            markerId: station['markerId'],
+            position: station['position'],
+            infoWindow: InfoWindow(
+              title: station['name'],
+              snippet: station['price'],
+            ),
+            onTap: () => _panelController.open(),
+          );
+        }).toSet();
   }
 
   void _onMapCreated(GoogleMapController controller) {
     _mapController = controller;
   }
 
+  double _distanceInKm(LatLng from, LatLng to) {
+    final meters = Geolocator.distanceBetween(
+      from.latitude,
+      from.longitude,
+      to.latitude,
+      to.longitude,
+    );
+    return meters / 1000;
+  }
+
+  void _filterStations(String query) {
+    setState(() {
+      filteredStations =
+          allStations.where((station) {
+            final matchSearch = station['name'].toLowerCase().contains(
+              query.toLowerCase(),
+            );
+            final matchType =
+                (station['type'] == "charge" && charging) ||
+                (station['type'] == "swap" && swapping) ||
+                (station['type'] == "solar" && solar);
+            return matchSearch && matchType;
+          }).toList();
+    });
+  }
+
+  void _goToStation(LatLng position, MarkerId markerId) async {
+    if (_mapController == null) return;
+
+    await _mapController!.animateCamera(
+      CameraUpdate.newLatLngZoom(position, 15),
+    );
+
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    try {
+      await _mapController!.showMarkerInfoWindow(markerId);
+    } catch (_) {}
+
+    _panelController.close();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final userLatLng =
+        _currentPosition != null
+            ? LatLng(_currentPosition!.latitude, _currentPosition!.longitude)
+            : null;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C0E),
       body: SafeArea(
@@ -97,78 +198,12 @@ class _MapScreenState extends State<MapScreen> {
               right: 16,
               child: Column(
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A1F),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFF9B5DE5).withOpacity(0.3),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Icon(Icons.search, color: Color(0xFF9B5DE5)),
-                        ),
-                        const Expanded(
-                          child: TextField(
-                            style: TextStyle(color: Colors.white),
-                            decoration: InputDecoration(
-                              hintText: 'Search for stations...',
-                              hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
-                              border: InputBorder.none,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.mic, color: Color(0xFF00E5FF)),
-                          onPressed: () {},
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildSearchBox(),
                   const SizedBox(height: 16),
-
-                  //  Filter Switches
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A1F),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        buildFilter(
-                          "Charge",
-                          Icons.bolt,
-                          const Color(0xFF9B5DE5),
-                          charging,
-                          (v) => setState(() => charging = v),
-                        ),
-                        buildFilter(
-                          "Swap",
-                          Icons.sync,
-                          const Color(0xFF00E5FF),
-                          swapping,
-                          (v) => setState(() => swapping = v),
-                        ),
-                        buildFilter(
-                          "Solar",
-                          Icons.wb_sunny,
-                          const Color(0xFF4ADE80),
-                          solar,
-                          (v) => setState(() => solar = v),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildFilterRow(),
                 ],
               ),
             ),
-
-            // Sliding Up Panel
             SlidingUpPanel(
               controller: _panelController,
               minHeight: 140,
@@ -184,7 +219,34 @@ class _MapScreenState extends State<MapScreen> {
                   offset: Offset(0, -10),
                 ),
               ],
-              panelBuilder: (scrollController) => _buildPanel(scrollController),
+              panelBuilder: (scrollController) {
+                return ListView.builder(
+                  controller: scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredStations.length,
+                  itemBuilder: (context, index) {
+                    final station = filteredStations[index];
+                    String distanceText = '';
+                    if (userLatLng != null) {
+                      final distanceKm = _distanceInKm(
+                        userLatLng,
+                        station['position'],
+                      );
+                      distanceText = "${distanceKm.toStringAsFixed(1)} km";
+                    }
+
+                    return _buildStationCard(
+                      station['name'],
+                      distanceText,
+                      station['price'],
+                      station['available'],
+                      station['color'],
+                      station['position'],
+                      station['markerId'],
+                    );
+                  },
+                );
+              },
               parallaxEnabled: true,
               parallaxOffset: 0.4,
             ),
@@ -194,74 +256,81 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  //  Panel UI
-  Widget _buildPanel(ScrollController scrollController) {
-    return ListView(
-      controller: scrollController,
-      padding: const EdgeInsets.all(16),
-      children: [
-        Center(
-          child: Container(
-            width: 50,
-            height: 4,
-            decoration: BoxDecoration(
-              color: const Color(0xFF2A2A35),
-              borderRadius: BorderRadius.circular(8),
+  Widget _buildSearchBox() {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1F),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF9B5DE5).withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: Icon(Icons.search, color: Color(0xFF9B5DE5)),
+          ),
+          Expanded(
+            child: TextField(
+              style: const TextStyle(color: Colors.white),
+              onChanged: (value) => _filterStations(value),
+              decoration: const InputDecoration(
+                hintText: 'Search for stations...',
+                hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
+                border: InputBorder.none,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-
-        buildSectionTitle(
-          Icons.bolt,
-          "Charging Stations",
-          "3 nearby",
-          const Color(0xFF9B5DE5),
-        ),
-        const SizedBox(height: 8),
-        buildStationCard(
-          "EV Pulse Point",
-          "0.8 km",
-          "₹12/kWh",
-          "4/6",
-          const Color(0xFF9B5DE5),
-        ),
-        buildStationCard(
-          "Solar Hub Station",
-          "1.2 km",
-          "₹10/kWh",
-          "2/4",
-          const Color(0xFF4ADE80),
-        ),
-
-        const SizedBox(height: 20),
-        buildSectionTitle(
-          Icons.sync,
-          "Battery Swap Stations",
-          "2 nearby",
-          const Color(0xFF00E5FF),
-        ),
-        const SizedBox(height: 8),
-        buildStationCard(
-          "Quick Swap Center",
-          "2.1 km",
-          "₹150/swap",
-          "8/10",
-          const Color(0xFF00E5FF),
-        ),
-        buildStationCard(
-          "Express Swap Station",
-          "1.8 km",
-          "₹140/swap",
-          "5/12",
-          const Color(0xFF00E5FF),
-        ),
-      ],
+          IconButton(
+            icon: const Icon(Icons.mic, color: Color(0xFF00E5FF)),
+            onPressed: () {},
+          ),
+        ],
+      ),
     );
   }
 
-  // Reusable Components
-  Widget buildFilter(
+  Widget _buildFilterRow() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildFilter(
+            "Charge",
+            Icons.bolt,
+            const Color(0xFF9B5DE5),
+            charging,
+            (v) {
+              setState(() => charging = v);
+              _filterStations('');
+            },
+          ),
+          _buildFilter("Swap", Icons.sync, const Color(0xFF00E5FF), swapping, (
+            v,
+          ) {
+            setState(() => swapping = v);
+            _filterStations('');
+          }),
+          _buildFilter(
+            "Solar",
+            Icons.wb_sunny,
+            const Color(0xFF4ADE80),
+            solar,
+            (v) {
+              setState(() => solar = v);
+              _filterStations('');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilter(
     String label,
     IconData icon,
     Color color,
@@ -282,107 +351,81 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Widget buildSectionTitle(
-    IconData icon,
-    String title,
-    String subtitle,
-    Color color,
-  ) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 6),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-        Text(
-          subtitle,
-          style: const TextStyle(color: Color(0xFFC4C4C4), fontSize: 12),
-        ),
-      ],
-    );
-  }
-
-  Widget buildStationCard(
+  Widget _buildStationCard(
     String name,
     String distance,
     String price,
     String available,
     Color color,
+    LatLng position,
+    MarkerId markerId,
   ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1F),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
+    return InkWell(
+      onTap: () => _goToStation(position, markerId),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A1F),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Icons.bolt, color: color),
             ),
-            child: Icon(Icons.bolt, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  distance,
-                  style: const TextStyle(
-                    color: Color(0xFFC4C4C4),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "Available: $available",
-                      style: const TextStyle(
-                        color: Color(0xFF4ADE80),
-                        fontSize: 13,
-                      ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
                     ),
-                    Text(
-                      price,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    distance,
+                    style: const TextStyle(
+                      color: Color(0xFFC4C4C4),
+                      fontSize: 12,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Available: $available",
+                        style: const TextStyle(
+                          color: Color(0xFF4ADE80),
+                          fontSize: 13,
+                        ),
+                      ),
+                      Text(
+                        price,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.navigation, color: Colors.white70, size: 20),
-        ],
+            const Icon(Icons.navigation, color: Colors.white70, size: 20),
+          ],
+        ),
       ),
     );
   }
