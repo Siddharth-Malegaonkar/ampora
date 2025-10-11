@@ -1,6 +1,8 @@
 import 'dart:ui';
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -9,16 +11,19 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  int? selectedIndex; // track clicked box index
+class _ProfileScreenState extends State<ProfileScreen>
+    with SingleTickerProviderStateMixin {
+  int? selectedIndex;
 
   @override
   Widget build(BuildContext context) {
+    final vehicle = Provider.of<VehicleProvider>(context).vehicle;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C0E),
       body: Stack(
         children: [
-          //  Blurred Gradient Background
+          // Blurred Gradient Background
           Center(
             child: Container(
               width: 500,
@@ -41,11 +46,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
 
-          //  Scrollable Content
+          // Scrollable Content
           ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
             children: [
-              // Profile Row
+              // Profile Header
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -66,7 +71,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               color: const Color(0xFF9B5DE5).withOpacity(0.4),
                               blurRadius: 15,
                               spreadRadius: 4,
-                              offset: const Offset(0, 0),
                             ),
                           ],
                         ),
@@ -93,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         width: 220,
                         height: 44,
                         child: Text(
-                          "Sharvil",
+                          "sharvil",
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 26,
@@ -123,9 +127,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
 
-              SizedBox(height: 40),
+              const SizedBox(height: 40),
 
-              //Info Boxes
+              // Info Boxes
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -144,7 +148,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildInfoBox(
                     Icons.monetization_on,
                     Colors.lightBlueAccent,
-                    "1.2K",
+                    "1200",
                     "Coins",
                   ),
                 ],
@@ -152,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 40),
 
-              // My Vehicle
+              // My Vehicle Section
               const Text(
                 "My Vehicle",
                 style: TextStyle(
@@ -164,104 +168,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Vehicle Card (Clickable)
-              GestureDetector(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return VehicleDetailsScreen();
-                      },
+              // AnimatedSwitcher for smooth transition
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 600),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder:
+                    (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
                     ),
-                  );
-                  setState(() {});
-                },
-                child: Container(
-                  width: 366.8,
-                  height: 226.99,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    border: Border.all(
-                      color:
-                          selectedIndex == 0
-                              ? const Color(0xFF9B5DE5).withOpacity(
-                                0.9,
-                              ) // brighten purple border
-                              : Colors.transparent,
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.25),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: const [
-                          Icon(
-                            Icons.directions_car,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            "Tesla Model 3",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontFamily: "Arimo",
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Spacer(),
-                          Icon(
-                            Icons.chevron_right,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        "Reg: MH 12 AB 1234",
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                          fontFamily: "Arimo",
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        "VIN: 5YJE31EA1KF123456",
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                          fontFamily: "Arimo",
-                        ),
-                      ),
-                      const Spacer(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _buildStatBox("Battery Health", "98%"),
-                          _buildStatBox("Total Range", "315 km"),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                child:
+                    vehicle == null
+                        ? _buildAddVehicleCard(context)
+                        : _buildVehicleCard(vehicle),
               ),
 
               const SizedBox(height: 40),
@@ -278,7 +198,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Account Boxes
               Column(
                 children: [
                   _buildAccountBox(
@@ -309,7 +228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 40),
 
-              //  Sign Out Box
+              // Sign Out
               GestureDetector(
                 onTap: () => setState(() => selectedIndex = 4),
                 child: Container(
@@ -320,9 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     border: Border.all(
                       color:
                           selectedIndex == 4
-                              ? const Color(0xFF9B5DE5).withOpacity(
-                                0.9,
-                              ) // brighter purple border
+                              ? const Color(0xFF9B5DE5).withOpacity(0.9)
                               : const Color(0xFF9B5DE5),
                       width: 1.6,
                     ),
@@ -337,7 +254,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: TextStyle(
                           fontFamily: "Arimo",
                           fontSize: 16,
-                          height: 1.5,
                           letterSpacing: 0.4,
                           color: Colors.white,
                         ),
@@ -349,7 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 20),
 
-              //  Footer
+              // Footer
               const Center(
                 child: Column(
                   children: [
@@ -378,6 +294,199 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
+  }
+
+  // Add Vehicle Card
+  Widget _buildAddVehicleCard(BuildContext context) {
+    return Center(
+      key: const ValueKey('addCard'),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.scale(scale: 0.95 + (0.05 * value), child: child),
+          );
+        },
+        child: GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => VehicleDetailsScreen()),
+            );
+          },
+          child: AnimatedContainer(
+            duration: const Duration(seconds: 2),
+            curve: Curves.easeInOut,
+            width: 366.8,
+            height: 180,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1A1A1F), Color(0xFF252530)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: _pulseColorAnimation(), width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF00E5FF).withOpacity(0.25),
+                  blurRadius: 15,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.8, end: 1.0),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.elasticOut,
+                  builder:
+                      (context, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E5FF).withOpacity(0.2),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF00E5FF).withOpacity(0.4),
+                          blurRadius: 15,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.add,
+                      color: Color(0xFF00E5FF),
+                      size: 36,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  "Add Your Vehicle",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: "Arimo",
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  "Tap to add vehicle details",
+                  style: TextStyle(
+                    color: Color(0xFFC4C4C4),
+                    fontSize: 13,
+                    fontFamily: "Arimo",
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Vehicle Card
+  Widget _buildVehicleCard(vehicle) {
+    return GestureDetector(
+      key: const ValueKey('vehicleCard'),
+      onTap: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (context) => VehicleDetailsScreen()));
+      },
+      child: Container(
+        width: 366.8,
+        height: 226.99,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.25),
+              blurRadius: 12,
+              spreadRadius: 2,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.directions_car, color: Colors.white, size: 28),
+                const SizedBox(width: 8),
+                Text(
+                  vehicle.make ?? "-",
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontFamily: "Arimo",
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              "Reg: ${vehicle.registrationNumber ?? "-"}",
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 14,
+                fontFamily: "Arimo",
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Text(
+            //   "VIN: ${vehicle. ?? "-"}",
+            //   style: const TextStyle(
+            //     color: Colors.white70,
+            //     fontSize: 14,
+            //     fontFamily: "Arimo",
+            //   ),
+            // ),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildStatBox(
+                  "Battery Health",
+                  "${vehicle.batteryEfficiency.toStringAsFixed(1)}%",
+                ),
+                _buildStatBox("Total Range", "${vehicle.currentRange} km"),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Pulse Glow Effect
+  Color _pulseColorAnimation() {
+    final t = (DateTime.now().millisecondsSinceEpoch / 1000) % 2;
+    final phase = (t <= 1 ? t : 2 - t);
+    return Color.lerp(
+      const Color(0xFF00E5FF).withOpacity(0.2),
+      const Color(0xFF00E5FF).withOpacity(0.6),
+      phase,
+    )!;
   }
 
   // Info Box
@@ -463,7 +572,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Account Box (click highlight)
+  // Account Box
   Widget _buildAccountBox({
     required int index,
     required Color bgColor,
@@ -483,9 +592,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           border: Border.all(
             color:
                 selectedIndex == index
-                    ? const Color(0xFF9B5DE5).withOpacity(
-                      0.9,
-                    ) // brighten purple border
+                    ? const Color(0xFF9B5DE5).withOpacity(0.9)
                     : const Color(0xFF9B5DE5).withOpacity(0.2),
             width: 1,
           ),

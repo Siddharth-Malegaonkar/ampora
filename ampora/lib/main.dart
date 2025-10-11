@@ -1,8 +1,12 @@
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/Splash_Screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 void main() {
-  runApp(MainApp());
+  runApp(
+    ChangeNotifierProvider(create: (_) => VehicleProvider(), child: MainApp()),
+  );
 }
 
 class MainApp extends StatelessWidget {

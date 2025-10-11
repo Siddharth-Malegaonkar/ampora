@@ -1,4 +1,7 @@
+import 'package:ampora/modal/VehicleDetailsModal.dart';
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class VehicleDetailsScreen extends StatefulWidget {
   @override
@@ -6,6 +9,73 @@ class VehicleDetailsScreen extends StatefulWidget {
 }
 
 class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
+  // Controllers
+  TextEditingController makeController = TextEditingController();
+  TextEditingController modelController = TextEditingController();
+  TextEditingController yearController = TextEditingController();
+  TextEditingController batteryCapacityController = TextEditingController();
+  TextEditingController originalRangeController = TextEditingController();
+  TextEditingController currentRangeController = TextEditingController();
+  TextEditingController batteryAgeController = TextEditingController();
+  TextEditingController chargingCyclesController = TextEditingController();
+  TextEditingController batterySwapsController = TextEditingController();
+  TextEditingController registrationNumberController = TextEditingController();
+
+  String vehicleType = "sedan";
+  String chargingType = "standard";
+  double batteryEfficiency = 0.0;
+
+  void calculateEfficiency() {
+    double originalRange = double.tryParse(originalRangeController.text) ?? 0;
+    double currentRange = double.tryParse(currentRangeController.text) ?? 0;
+    double age = double.tryParse(batteryAgeController.text) ?? 0;
+    double cycles = double.tryParse(chargingCyclesController.text) ?? 0;
+    double swaps = double.tryParse(batterySwapsController.text) ?? 0;
+
+    if (originalRange > 0) {
+      double efficiency = (currentRange / originalRange) * 100;
+      efficiency -= cycles * 0.05;
+      efficiency -= (age / 12) * 1.0;
+      efficiency -= swaps * 0.02;
+
+      if (efficiency < 0) efficiency = 0;
+      if (efficiency > 100) efficiency = 100;
+
+      setState(() {
+        batteryEfficiency = efficiency;
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    //  Load existing vehicle data after first frame render
+    // Using addPostFrameCallback to safely access context
+    // Fetch data from VehicleProvider and prefill all text fields
+    // If vehicle exists, populate controllers and dropdowns, then rebuild UI
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final vehicle =
+          Provider.of<VehicleProvider>(context, listen: false).vehicle;
+      if (vehicle != null) {
+        makeController.text = vehicle.make;
+        modelController.text = vehicle.model;
+        yearController.text = vehicle.year.toString();
+        batteryCapacityController.text = vehicle.batteryCapacity.toString();
+        originalRangeController.text = vehicle.originalRange.toString();
+        currentRangeController.text = vehicle.currentRange.toString();
+        batteryAgeController.text = vehicle.batteryAge.toString();
+        chargingCyclesController.text = vehicle.chargingCycles.toString();
+        batterySwapsController.text = vehicle.batterySwaps.toString();
+        registrationNumberController.text = vehicle.registrationNumber;
+        vehicleType = vehicle.vehicletype;
+        chargingType = vehicle.chargingType;
+        batteryEfficiency = vehicle.batteryEfficiency;
+        setState(() {});
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -60,7 +130,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
               SizedBox(height: 16),
 
-              // Vehicle Photo
+              //Vehicle Photo
               Container(
                 margin: EdgeInsets.symmetric(horizontal: 16),
                 padding: EdgeInsets.all(16),
@@ -158,6 +228,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     Text("Make", style: TextStyle(color: Colors.white)),
                     SizedBox(height: 4),
                     TextField(
+                      controller: makeController,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "e.g., Tesla, Tata, MG",
@@ -182,6 +253,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     Text("Model", style: TextStyle(color: Colors.white)),
                     SizedBox(height: 4),
                     TextField(
+                      controller: modelController,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "e.g., Model 3, Nexon EV",
@@ -206,6 +278,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     Text("Year", style: TextStyle(color: Colors.white)),
                     SizedBox(height: 4),
                     TextField(
+                      controller: yearController,
                       keyboardType: TextInputType.number,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
@@ -231,7 +304,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     Text("Vehicle Type", style: TextStyle(color: Colors.white)),
                     SizedBox(height: 4),
                     DropdownButtonFormField<String>(
-                      value: "sedan",
+                      value: vehicleType,
                       items: [
                         DropdownMenuItem(value: "sedan", child: Text("Sedan")),
                         DropdownMenuItem(value: "suv", child: Text("SUV")),
@@ -250,7 +323,11 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                           child: Text("Electric Scooter"),
                         ),
                       ],
-                      onChanged: (v) {},
+                      onChanged: (v) {
+                        setState(() {
+                          vehicleType = v!;
+                        });
+                      },
                       dropdownColor: Color(0xFF1A1A1F),
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
@@ -314,6 +391,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     ),
                     SizedBox(height: 4),
                     TextField(
+                      controller: batteryCapacityController,
                       keyboardType: TextInputType.number,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
@@ -335,17 +413,139 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     ),
                     SizedBox(height: 12),
 
-                    // Range
+                    // Original Range
                     Text(
-                      "Estimated Range (km)",
+                      "Original Range (km)",
                       style: TextStyle(color: Colors.white),
                     ),
                     SizedBox(height: 4),
                     TextField(
+                      controller: originalRangeController,
                       keyboardType: TextInputType.number,
                       style: TextStyle(color: Colors.white),
+                      onChanged: (_) => calculateEfficiency(),
                       decoration: InputDecoration(
                         hintText: "e.g., 300, 400, 500",
+                        hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
+                        filled: true,
+                        fillColor: Color(0xFF0C0C0E),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: Color(0xFF9B5DE5).withOpacity(0.3),
+                            width: 1,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+
+                    // Current Range
+                    Text(
+                      "Current Range (km)",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    SizedBox(height: 4),
+                    TextField(
+                      controller: currentRangeController,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: Colors.white),
+                      onChanged: (_) => calculateEfficiency(),
+                      decoration: InputDecoration(
+                        hintText: "e.g., 160, 200, 250",
+                        hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
+                        filled: true,
+                        fillColor: Color(0xFF0C0C0E),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: Color(0xFF9B5DE5).withOpacity(0.3),
+                            width: 1,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+
+                    // Battery Age
+                    Text(
+                      "Battery Age (Months)",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    SizedBox(height: 4),
+                    TextField(
+                      controller: batteryAgeController,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: Colors.white),
+                      onChanged: (_) => calculateEfficiency(),
+                      decoration: InputDecoration(
+                        hintText: "e.g., 4, 6, 12, 18",
+                        hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
+                        filled: true,
+                        fillColor: Color(0xFF0C0C0E),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: Color(0xFF9B5DE5).withOpacity(0.3),
+                            width: 1,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+
+                    // Charging Cycles
+                    Text(
+                      "Approx charging cycles",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    SizedBox(height: 4),
+                    TextField(
+                      controller: chargingCyclesController,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: Colors.white),
+                      onChanged: (_) => calculateEfficiency(),
+                      decoration: InputDecoration(
+                        hintText: "e.g., 15, 20, 30",
+                        hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
+                        filled: true,
+                        fillColor: Color(0xFF0C0C0E),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: Color(0xFF9B5DE5).withOpacity(0.3),
+                            width: 1,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+
+                    // Battery Swaps
+                    Text(
+                      "Battery Swaps",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    SizedBox(height: 4),
+                    TextField(
+                      controller: batterySwapsController,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: Colors.white),
+                      onChanged: (_) => calculateEfficiency(),
+                      decoration: InputDecoration(
+                        hintText: "e.g., 15, 20, 30",
                         hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
                         filled: true,
                         fillColor: Color(0xFF0C0C0E),
@@ -370,7 +570,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     ),
                     SizedBox(height: 4),
                     DropdownButtonFormField<String>(
-                      value: "standard",
+                      value: chargingType,
                       items: [
                         DropdownMenuItem(
                           value: "standard",
@@ -378,7 +578,11 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                         ),
                         DropdownMenuItem(value: "fast", child: Text("Fast DC")),
                       ],
-                      onChanged: (v) {},
+                      onChanged: (v) {
+                        setState(() {
+                          chargingType = v!;
+                        });
+                      },
                       dropdownColor: Color(0xFF1A1A1F),
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
@@ -394,6 +598,22 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                           ),
                           borderRadius: BorderRadius.circular(12),
                         ),
+                      ),
+                    ),
+
+                    SizedBox(height: 16),
+                    // Battery Efficiency Display
+                    Text(
+                      "Battery Efficiency: ${batteryEfficiency.toStringAsFixed(1)}%",
+                      style: TextStyle(
+                        color:
+                            batteryEfficiency > 70
+                                ? Colors.green
+                                : batteryEfficiency > 40
+                                ? Colors.orange
+                                : Colors.red,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
                       ),
                     ),
                   ],
@@ -435,6 +655,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                     ),
                     SizedBox(height: 10),
                     TextField(
+                      controller: registrationNumberController,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "MH 12 AB 1234",
@@ -460,20 +681,65 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
               SizedBox(height: 24),
 
               // Save Button
-              Container(
-                margin: EdgeInsets.symmetric(horizontal: 16),
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: Color(0xFF9B5DE5),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Center(
-                  child: Text(
-                    "Save Vehicle",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
+              GestureDetector(
+                onTap: () {
+                  if (makeController.text.isEmpty ||
+                      modelController.text.isEmpty ||
+                      yearController.text.isEmpty ||
+                      batteryCapacityController.text.isEmpty ||
+                      originalRangeController.text.isEmpty ||
+                      currentRangeController.text.isEmpty ||
+                      batteryAgeController.text.isEmpty ||
+                      chargingCyclesController.text.isEmpty ||
+                      batterySwapsController.text.isEmpty ||
+                      registrationNumberController.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text("Please fill all fields")),
+                    );
+                    return;
+                  }
+                  Vehicle vehicle = Vehicle(
+                    make: makeController.text,
+                    model: modelController.text,
+                    year: yearController.text.toString(),
+                    vehicletype: vehicleType,
+                    batteryCapacity: int.parse(batteryCapacityController.text),
+                    originalRange: int.parse(originalRangeController.text),
+                    currentRange: int.parse(currentRangeController.text),
+                    batteryAge: int.parse(batteryAgeController.text),
+                    chargingCycles: int.parse(chargingCyclesController.text),
+                    batterySwaps: int.parse(batterySwapsController.text),
+                    chargingType: chargingType,
+                    registrationNumber: registrationNumberController.text,
+                    batteryEfficiency: 0,
+                  );
+
+                  //save to provider
+                  Provider.of<VehicleProvider>(
+                    context,
+                    listen: false,
+                  ).setVehicle(vehicle);
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Vehicle Saved Successfully")),
+                  );
+                  Navigator.of(context).pop();
+                },
+                child: Container(
+                  margin: EdgeInsets.symmetric(horizontal: 16),
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF9B5DE5),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Center(
+                    child: Text(
+                      "Save Vehicle",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

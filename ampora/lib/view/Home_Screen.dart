@@ -1,11 +1,27 @@
+import 'dart:async';
+
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BatterySwap_Screen.dart';
 import 'package:ampora/view/ChargingStations_Screen.dart';
+import 'package:ampora/view/VehicleDetail_Screen.dart';
+//import 'package:carousel_slider/carousel_slider.dart';
+//import 'package:dots_indicator/dots_indicator.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart'; // For icons similar to lucide-react
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
-class HomeScreen extends StatelessWidget {
-  HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final PageController _pageController = PageController();
+
+  double _currentBannerIndex = 0;
   final List<Map<String, String>> upcomingBookings = [
     {
       'station': 'EV Pulse Point',
@@ -21,8 +37,31 @@ class HomeScreen extends StatelessWidget {
     },
   ];
 
+  double _currentBannerPosition = 0.0;
+  List<String> bannerImages = [
+    "assets/images/cable_ads.webp",
+    "assets/images/carbg_adv.jpg",
+    "assets/images/greensolar_adv.jpg",
+    "assets/images/hdfc_ads.avif",
+  ];
+  @override
+  void initState() {
+    super.initState();
+    Timer.periodic(const Duration(seconds: 3), (Timer timer) {
+      if (_pageController.hasClients) {
+        int nextPage = (_currentBannerIndex.toInt() + 1) % bannerImages.length;
+        _pageController.animateToPage(
+          nextPage,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final vehicle = Provider.of<VehicleProvider>(context).vehicle;
     double screenWidth = MediaQuery.of(context).size.width;
     return Scaffold(
       backgroundColor: Color(0xFF0C0C0E),
@@ -70,102 +109,70 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     SizedBox(height: 16),
 
-                    // vehical Battery Status
-                    Container(
-                      padding: EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Color(0xFF1A1A1F),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: Color(0xFF9B5DE5).withOpacity(0.2),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0xFF9B5DE5).withOpacity(0.1),
-                            blurRadius: 30,
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Vehicle Battery',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                    //ad banners
+                    SizedBox(
+                      height: 160,
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: bannerImages.length,
+                        onPageChanged: (index) {
+                          setState(() {
+                            _currentBannerIndex = index.toDouble();
+                          });
+                        },
+                        itemBuilder: (context, index) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4.0,
                             ),
-                          ),
-                          SizedBox(height: 16),
-                          Center(child: animatedBatteryGauge(45)),
-                          SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFF0C0C0E),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Range',
-                                        style: TextStyle(
-                                          color: Color(0xFFC4C4C4),
-                                        ),
-                                      ),
-                                      SizedBox(height: 4),
-                                      Text(
-                                        '142 km',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.asset(
+                                bannerImages[index],
+                                fit: BoxFit.cover,
+                                width: double.infinity,
                               ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFF0C0C0E),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Health',
-                                        style: TextStyle(
-                                          color: Color(0xFFC4C4C4),
-                                        ),
-                                      ),
-                                      SizedBox(height: 4),
-                                      Text(
-                                        'Excellent',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF4ADE80),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          );
+                        },
                       ),
                     ),
 
+                    SizedBox(height: 8),
+                    SizedBox(height: 8),
+                    AnimatedSmoothIndicator(
+                      activeIndex: _currentBannerIndex.toInt(),
+                      count: bannerImages.length,
+                      effect: WormEffect(
+                        dotHeight: 8,
+                        dotWidth: 8,
+                        spacing: 8,
+                        dotColor: Colors.white24,
+                        activeDotColor: Color(0xFF9B5DE5),
+                      ),
+                    ),
+
+                    SizedBox(height: 16),
+                    //ad banners
+
+                    // vehical Battery Status
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 600),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder:
+                          (child, animation) => FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: animation,
+                              child: child,
+                            ),
+                          ),
+                      child:
+                          vehicle == null
+                              ? _buildAddBatteryStatusCard(context)
+                              : _buildBatteryStatusCard(vehicle),
+                    ),
                     // vehical Battery Status
                     SizedBox(height: 24),
 
@@ -590,6 +597,195 @@ class HomeScreen extends StatelessWidget {
       },
     );
   }
-
   // vehicle Battery widget
+
+  Widget _buildBatteryStatusCard(vehicle) {
+    return Container(
+      padding: EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Color(0xFF1A1A1F),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Color(0xFF9B5DE5).withOpacity(0.2)),
+        boxShadow: [
+          BoxShadow(color: Color(0xFF9B5DE5).withOpacity(0.1), blurRadius: 30),
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Vehicle Battery',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          SizedBox(height: 16),
+          Center(child: animatedBatteryGauge(vehicle.batteryEfficiency)),
+          SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF0C0C0E),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Range', style: TextStyle(color: Color(0xFFC4C4C4))),
+                      SizedBox(height: 4),
+                      Text(
+                        vehicle.currentRange.toString(),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF0C0C0E),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Health',
+                        style: TextStyle(color: Color(0xFFC4C4C4)),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Excellent',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF4ADE80),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAddBatteryStatusCard(BuildContext context) {
+    return Center(
+      key: const ValueKey('addCard'),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.scale(scale: 0.95 + (0.05 * value), child: child),
+          );
+        },
+        child: GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => VehicleDetailsScreen()),
+            );
+          },
+          child: AnimatedContainer(
+            duration: const Duration(seconds: 2),
+            curve: Curves.easeInOut,
+            width: 366.8,
+            height: 180,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1A1A1F), Color(0xFF252530)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: _pulseColorAnimation(), width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF00E5FF).withOpacity(0.25),
+                  blurRadius: 15,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.8, end: 1.0),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.elasticOut,
+                  builder:
+                      (context, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E5FF).withOpacity(0.2),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF00E5FF).withOpacity(0.4),
+                          blurRadius: 15,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.add,
+                      color: Color(0xFF00E5FF),
+                      size: 36,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  "Add Your Vehicle for battery details",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: "Arimo",
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  "Tap to add vehicle details",
+                  style: TextStyle(
+                    color: Color(0xFFC4C4C4),
+                    fontSize: 13,
+                    fontFamily: "Arimo",
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color _pulseColorAnimation() {
+    final t = (DateTime.now().millisecondsSinceEpoch / 1000) % 2;
+    final phase = (t <= 1 ? t : 2 - t);
+    return Color.lerp(
+      const Color(0xFF00E5FF).withOpacity(0.2),
+      const Color(0xFF00E5FF).withOpacity(0.6),
+      phase,
+    )!;
+  }
 }

@@ -8,14 +8,19 @@ environment:
 
 dependencies:
   adaptive_theme: ^3.7.2
+  carousel_slider: ^5.1.1
+  dots_indicator: ^4.0.1
   flutter:
     sdk: flutter
   flutter_svg: ^2.2.1
+  geolocator: ^14.0.2
   google_maps_flutter: ^2.13.1
   location: ^8.0.1
   lucide_icons: ^0.257.0
   permission_handler: ^12.0.1
+  provider: ^6.1.5+1
   sliding_up_panel: ^2.0.0+1
+  smooth_page_indicator: ^1.2.1
 
 dev_dependencies:
   flutter_test:
@@ -26,4 +31,7 @@ flutter:
   uses-material-design: true
   assets:
   - assets\images\logoimg.png
- 
+  - assets\images\cable_ads.webp
+  - assets\images\carbg_adv.jpg
+  - assets\images\greensolar_adv.jpg
+  - assets\images\hdfc_ads.avif
