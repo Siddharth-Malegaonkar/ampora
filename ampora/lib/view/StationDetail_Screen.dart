@@ -1,39 +1,19 @@
+import 'package:ampora/modal/StationModal.dart';
+import 'package:ampora/provider/MapStation_Provider.dart';
 import 'package:ampora/view/Booking_Screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class ChargingStationDetailsScreen extends StatelessWidget {
-  final Map<String, dynamic> station;
+  final Station station;
 
   const ChargingStationDetailsScreen({super.key, required this.station});
 
-  Color getTypeColor(String type) {
-    switch (type) {
-      case 'fast':
-        return Colors.purpleAccent;
-      case 'solar':
-        return Colors.greenAccent;
-      case 'standard':
-        return Colors.cyanAccent;
-      default:
-        return Colors.purpleAccent;
-    }
-  }
-
-  String getTypeLabel(String type) {
-    switch (type) {
-      case 'fast':
-        return "Fast Charging";
-      case 'solar':
-        return "Solar Powered";
-      case 'standard':
-        return "Standard";
-      default:
-        return type;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final mapProvider = Provider.of<MapStationProvider>(context);
+    final distance = mapProvider.getDistanceToStation(station);
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -56,11 +36,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                   ),
                   Text(
                     "Back to Stations",
-                    style: TextStyle(
-                      color: Colors.purpleAccent.withOpacity(0.2),
-
-                      fontSize: 20,
-                    ),
+                    style: TextStyle(color: Colors.purpleAccent, fontSize: 20),
                   ),
                 ],
               ),
@@ -68,7 +44,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
 
               // Station Name & Rating
               Text(
-                station['name'],
+                station.name,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -83,18 +59,18 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                       Icons.star,
                       size: 18,
                       color:
-                          i < station['rating'].floor()
+                          i < station.rating.floor()
                               ? Colors.yellow
                               : Colors.grey[800],
                     ),
                   const SizedBox(width: 8),
                   Text(
-                    "${station['rating']}",
+                    "${station.rating}",
                     style: const TextStyle(color: Colors.grey),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    "• ${station['distance']}",
+                    "• $distance",
                     style: const TextStyle(color: Colors.grey),
                   ),
                 ],
@@ -114,7 +90,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                 ),
                 child: Center(
                   child:
-                      station['type'] == 'solar'
+                      station.type == 'solar'
                           ? Icon(
                             Icons.wb_sunny,
                             size: 80,
@@ -130,6 +106,15 @@ class ChargingStationDetailsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Type Badge & Estimated Time
+              Text(
+                'Station Type',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: 10),
               Row(
                 children: [
                   Container(
@@ -138,22 +123,18 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: getTypeColor(station['type']).withOpacity(0.2),
+                      color: Colors.purpleAccent.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      getTypeLabel(station['type']),
+                      station.type,
                       style: TextStyle(
-                        color: getTypeColor(station['type']),
+                        color: Colors.purpleAccent,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Text(
-                    "Est. ${station['estimatedTime']}",
-                    style: const TextStyle(color: Colors.grey),
-                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -182,7 +163,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 5),
                           Text(
-                            station['address'],
+                            station.address,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
@@ -197,7 +178,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
               ),
               SizedBox(height: 25),
 
-              // Charger Types
+              //Charger Types
               Text(
                 'Charger Types',
                 style: TextStyle(
@@ -211,7 +192,43 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children:
-                    station['chargerTypes'].map<Widget>((type) {
+                    station.chargerTypes.map<Widget>((type) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1A1A1F),
+                          border: Border.all(
+                            color: Colors.purpleAccent.withOpacity(0.3),
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          type,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      );
+                    }).toList(),
+              ),
+              SizedBox(height: 25),
+
+              //Connectors Types
+              Text(
+                'Connectors',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children:
+                    station.connectors.map<Widget>((type) {
                       return Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -254,7 +271,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 30),
                           Text(
-                            '${station['available']}/${station['total']}',
+                            '${station.available}/${station.total}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
@@ -292,7 +309,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 30),
                           Text(
-                            station['price'],
+                            station.price,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,

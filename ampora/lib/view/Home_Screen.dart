@@ -4,12 +4,13 @@ import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BatterySwap_Screen.dart';
 import 'package:ampora/view/ChargingStations_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
-//import 'package:carousel_slider/carousel_slider.dart';
-//import 'package:dots_indicator/dots_indicator.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -18,7 +19,20 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+  // Animation controllers and states
+  bool _isCharging = false;
+  bool _isSwapping = false;
+  bool _isFinding = false;
+
+  late AnimationController _swapController;
+  late AnimationController _findController;
+  late Animation<double> _find3DRotation;
+  late Animation<double> _findScale;
+  late AnimationController _headerController;
+  late Animation<Offset> _slideAnimation;
+  late Animation<double> _fadeAnimation;
+
   final PageController _pageController = PageController();
 
   double _currentBannerIndex = 0;
@@ -38,15 +52,43 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   double _currentBannerPosition = 0.0;
+
   List<String> bannerImages = [
-    "assets/images/cable_ads.webp",
-    "assets/images/carbg_adv.jpg",
-    "assets/images/greensolar_adv.jpg",
-    "assets/images/hdfc_ads.avif",
+    "assets/images/be6.jpg",
+    "assets/images/ather3.webp",
+    "assets/images/lotus_eletre.jpg",
+    "assets/images/ola.jpeg",
+    "assets/images/iqube.jpg",
   ];
+
+  List<String> bannerUrls = [
+    "https://www.mahindraelectricsuv.com/esuv/be-6/MBE6.html/",
+    "https://www.atherenergy.com/",
+    "https://www.lotuscars.com/en-IN/eletre/",
+    "https://www.olaelectric.com/",
+    "https://www.chetak.com/",
+  ];
+
   @override
   void initState() {
     super.initState();
+    _swapController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 1),
+    );
+
+    _findController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    _find3DRotation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _findController, curve: Curves.easeInOut),
+    );
+
+    _findScale = Tween<double>(begin: 1, end: 1.2).animate(
+      CurvedAnimation(parent: _findController, curve: Curves.easeInOut),
+    );
     Timer.periodic(const Duration(seconds: 3), (Timer timer) {
       if (_pageController.hasClients) {
         int nextPage = (_currentBannerIndex.toInt() + 1) % bannerImages.length;
@@ -56,6 +98,51 @@ class _HomeScreenState extends State<HomeScreen> {
           curve: Curves.easeInOut,
         );
       }
+    });
+
+    _loadUserName();
+    //  Header animation setup
+    _headerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+
+    // Slide from left to right for "Hey User"
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(-1.5, 0), // start off-screen
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _headerController, curve: Curves.easeOut),
+    );
+
+    // Fade-in for subtitle
+    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(
+        parent: _headerController,
+        curve: const Interval(0.6, 1.0, curve: Curves.easeIn),
+      ),
+    );
+
+    // Start animation
+    _headerController.forward();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _swapController.dispose();
+    _findController.dispose();
+    _headerController.dispose();
+
+    super.dispose();
+  }
+
+  String? _firstName;
+
+  Future<void> _loadUserName() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _firstName = prefs.getString('first_name') ?? 'User';
     });
   }
 
@@ -85,18 +172,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Hey Siddharth 👋',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                    SlideTransition(
+                      position: _slideAnimation,
+                      child: Text(
+                        'Hey ${_firstName ?? "User"} 👋',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Ready to charge your journey?',
-                      style: TextStyle(color: Color(0xFFC4C4C4)),
+                    const SizedBox(height: 4),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: const Text(
+                        'Ready to charge your journey?',
+                        style: TextStyle(color: Color(0xFFC4C4C4)),
+                      ),
                     ),
                   ],
                 ),
@@ -104,14 +197,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // hey NAME header
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Column(
                   children: [
                     SizedBox(height: 16),
 
                     //ad banners
                     SizedBox(
-                      height: 160,
+                      height: 200,
                       child: PageView.builder(
                         controller: _pageController,
                         itemCount: bannerImages.length,
@@ -123,14 +216,94 @@ class _HomeScreenState extends State<HomeScreen> {
                         itemBuilder: (context, index) {
                           return Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 4.0,
+                              horizontal: 8.0,
+                              vertical: 6.0,
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: Image.asset(
-                                bannerImages[index],
-                                fit: BoxFit.cover,
-                                width: double.infinity,
+                            child: InkWell(
+                              onTap: () async {
+                                final Uri url = Uri.parse(bannerUrls[index]);
+                                if (await canLaunchUrl(url)) {
+                                  await launchUrl(
+                                    url,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  color:
+                                      Colors
+                                          .grey[900], // Dark background for better contrast
+                                  boxShadow: [
+                                    // Main dark drop shadow for depth
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.6),
+                                      offset: const Offset(0, 10),
+                                      blurRadius: 25,
+                                      spreadRadius: 2,
+                                    ),
+                                    // Subtle purple glow to match AMPORA style
+                                    BoxShadow(
+                                      color: const Color(
+                                        0xFF9B5DE5,
+                                      ).withOpacity(0.3),
+                                      offset: const Offset(0, 0),
+                                      blurRadius: 25,
+                                      spreadRadius: -5,
+                                    ),
+                                  ],
+                                ),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    // Background image
+                                    Image.asset(
+                                      bannerImages[index],
+                                      fit: BoxFit.cover,
+                                    ),
+
+                                    // Optional dark overlay for better text visibility
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.transparent,
+                                            Colors.black.withOpacity(0.5),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+
+                                    // Banner text
+                                    Align(
+                                      alignment: Alignment.bottomLeft,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(20.0),
+                                        child: Text(
+                                          _getBannerTitle(index),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 1.2,
+                                            shadows: [
+                                              Shadow(
+                                                color: Colors.black87,
+                                                blurRadius: 10,
+                                                offset: Offset(2, 3),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -138,12 +311,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
 
-                    SizedBox(height: 8),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 12),
+
+                    // Indicator
                     AnimatedSmoothIndicator(
                       activeIndex: _currentBannerIndex.toInt(),
                       count: bannerImages.length,
-                      effect: WormEffect(
+                      effect: const WormEffect(
                         dotHeight: 8,
                         dotWidth: 8,
                         spacing: 8,
@@ -192,22 +366,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // Book Charging
+                            //  BOOK CHARGING BUTTON
                             Expanded(
                               child: GestureDetector(
-                                onTap: () {
+                                onTap: () async {
+                                  setState(() => _isCharging = true);
+                                  await Future.delayed(
+                                    const Duration(milliseconds: 900),
+                                  );
+                                  setState(() => _isCharging = false);
+
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (context) {
-                                        return ChargingStationsScreen();
-                                      },
+                                      builder:
+                                          (context) => ChargingStationsScreen(),
                                     ),
                                   );
                                 },
                                 child: Container(
-                                  padding: EdgeInsets.all(16),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 18,
+                                  ),
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
+                                    gradient: const LinearGradient(
                                       colors: [
                                         Color(0xFF9B5DE5),
                                         Color(0xFFA259FF),
@@ -216,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     borderRadius: BorderRadius.circular(16),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Color(
+                                        color: const Color(
                                           0xFF9B5DE5,
                                         ).withOpacity(0.3),
                                         blurRadius: 20,
@@ -224,14 +406,68 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ),
                                   child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(
-                                        LucideIcons.battery,
-                                        color: Colors.white,
-                                        size: 28,
+                                      SizedBox(
+                                        width: 40,
+                                        height: 28,
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            // Charging fill (stays fixed)
+                                            Positioned(
+                                              bottom: 8.4, // animation position
+                                              left: 5,
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: AnimatedContainer(
+                                                  duration: const Duration(
+                                                    milliseconds: 900,
+                                                  ),
+                                                  width:
+                                                      _isCharging
+                                                          ? 24
+                                                          : 2, // left → right fill
+                                                  height: 12,
+                                                  decoration: BoxDecoration(
+                                                    gradient:
+                                                        const LinearGradient(
+                                                          colors: [
+                                                            Color(0xFF00FFAA),
+                                                            Color(0xFF00E676),
+                                                          ],
+                                                          begin:
+                                                              Alignment
+                                                                  .centerLeft,
+                                                          end:
+                                                              Alignment
+                                                                  .centerRight,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          3,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+
+                                            // Battery outline
+                                            Positioned(
+                                              top: -6, // to shift icon position
+                                              left: 0,
+                                              right: 0,
+                                              child: Icon(
+                                                LucideIcons.battery,
+                                                color: Colors.white,
+                                                size: 40,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      SizedBox(height: 4),
-                                      Text(
+                                      const SizedBox(height: 6),
+                                      const Text(
                                         'Book Charging',
                                         style: TextStyle(
                                           color: Colors.white,
@@ -243,24 +479,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+
                             SizedBox(width: 12),
                             // Swap Battery
                             Expanded(
                               child: GestureDetector(
-                                onTap:
-                                    () => {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) {
-                                            return BatterySwapScreen();
-                                          },
-                                        ),
-                                      ),
-                                    },
+                                onTap: () async {
+                                  await _swapController.forward(from: 0);
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => BatterySwapScreen(),
+                                    ),
+                                  );
+                                },
                                 child: Container(
-                                  padding: EdgeInsets.all(16),
+                                  padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
+                                    gradient: const LinearGradient(
                                       colors: [
                                         Color(0xFF00E5FF),
                                         Color(0xFF00B8D4),
@@ -270,13 +505,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   child: Column(
                                     children: [
-                                      Icon(
-                                        LucideIcons.refreshCw,
-                                        color: Color(0xFF0C0C0E),
-                                        size: 28,
+                                      AnimatedBuilder(
+                                        animation: _swapController,
+                                        builder: (context, child) {
+                                          return Transform.rotate(
+                                            angle:
+                                                _swapController.value *
+                                                6.28, // anticlockwise rotation
+                                            child: child,
+                                          );
+                                        },
+                                        child: const Icon(
+                                          LucideIcons.refreshCw,
+                                          color: Color(0xFF0C0C0E),
+                                          size: 28,
+                                        ),
                                       ),
-                                      SizedBox(height: 4),
-                                      Text(
+                                      const SizedBox(height: 4),
+                                      const Text(
                                         'Swap Battery',
                                         style: TextStyle(
                                           color: Color(0xFF0C0C0E),
@@ -288,6 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+
                             SizedBox(width: 12),
 
                             // Find Station
@@ -788,4 +1035,25 @@ class _HomeScreenState extends State<HomeScreen> {
       phase,
     )!;
   }
+}
+
+Color _pulseColorAnimation() {
+  final t = (DateTime.now().millisecondsSinceEpoch / 1000) % 2;
+  final phase = (t <= 1 ? t : 2 - t);
+  return Color.lerp(
+    const Color(0xFF00E5FF).withOpacity(0.2),
+    const Color(0xFF00E5FF).withOpacity(0.6),
+    phase,
+  )!;
+}
+
+String _getBannerTitle(int index) {
+  final titles = [
+    "Mahindra BE6 SUV",
+    "Ather Accessories",
+    "Lotus Eletre Super EV",
+    "Ola Electric Offers",
+    "Chetak EV Specials",
+  ];
+  return titles[index % titles.length];
 }
