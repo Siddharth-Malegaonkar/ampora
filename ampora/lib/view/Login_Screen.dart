@@ -1,9 +1,12 @@
 import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:ampora/view/Signup_Screen.dart';
+import 'package:ampora/view/custom_snackbar.dart';
+import 'package:ampora/view/home_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'dart:ui';
-// 🔹 Import your SignUpPage here
+// Import your SignUpPage here
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -13,6 +16,11 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  TextEditingController emailController = TextEditingController();
+  TextEditingController passwordController = TextEditingController();
+
+  final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+  
   bool obscurePassword = true;
   bool rememberMe = false;
 
@@ -174,8 +182,9 @@ class _LoginPageState extends State<LoginPage> {
                               ]
                               : [],
                     ),
-                    child: const TextField(
+                    child: TextField(
                       style: TextStyle(color: Colors.white, fontSize: 14),
+                      controller: emailController,
                       decoration: InputDecoration(
                         prefixIcon: Icon(
                           Icons.email_outlined,
@@ -252,6 +261,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     child: TextField(
                       obscureText: obscurePassword,
+                      controller: passwordController,
                       style: TextStyle(color: Colors.white, fontSize: 14),
                       decoration: InputDecoration(
                         prefixIcon: Icon(
@@ -260,7 +270,7 @@ class _LoginPageState extends State<LoginPage> {
                           size: 20,
                         ),
                         suffixIcon: IconButton(
-                          icon: Icon(
+                          icon: Icon( 
                             obscurePassword
                                 ? Icons.visibility_off
                                 : Icons.visibility,
@@ -340,14 +350,38 @@ class _LoginPageState extends State<LoginPage> {
 
                 //Sign In Button
                 GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (context) {
-                          return BottomnavigationScreen();
-                        },
-                      ),
+                  onTap: () async {
+                    if(emailController.text.trim().isNotEmpty &&
+                    passwordController.text.trim().isNotEmpty) {
+                      try {
+                      UserCredential userCredentialObj = await _firebaseAuth.signInWithEmailAndPassword (
+                        email: emailController.text,
+                        password: passwordController.text,
+                      );
+                      CustomSnackbar().showCustomSnackbar (
+                        context,
+                        "Login Successful",
+                        bgColor: Colors.green,
+                      );
+
+                      emailController.clear();
+                      passwordController.clear();
+                      Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (_) => const BottomnavigationScreen()),
                     );
+
+                    } on FirebaseAuthException catch (error) {
+                      CustomSnackbar().showCustomSnackbar(context,
+                      error.message!,
+                      bgColor: Colors.red,
+                      );
+                    } 
+                  } else {
+                    CustomSnackbar().showCustomSnackbar(context, 
+                    "Enter Valid Data.",
+                    bgColor: Colors.red,
+                    );
+                  }
                   },
                   child: Container(
                     width: 350,
