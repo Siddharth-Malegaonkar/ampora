@@ -1,5 +1,8 @@
-import 'package:ampora/view/StationDetail_Screen.dart';
+import 'package:ampora/controller/Station_Controller.dart';
 import 'package:flutter/material.dart';
+//import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:ampora/modal/StationModal.dart';
+import 'package:ampora/view/StationDetail_Screen.dart';
 
 class ChargingStationsScreen extends StatefulWidget {
   const ChargingStationsScreen({super.key});
@@ -9,75 +12,25 @@ class ChargingStationsScreen extends StatefulWidget {
 }
 
 class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
+  final StationController stationController = StationController();
   String filter = 'all';
 
-  final List<Map<String, dynamic>> stations = [
-    {
-      "id": 1,
-      "name": "EV Pulse Point",
-      "distance": "0.8 km",
-      "type": "fast",
-      "chargerTypes": ["CCS", "CHAdeMO", "Type 2"],
-      "available": 4,
-      "total": 6,
-      "price": "₹12/kWh",
-      "rating": 4.5,
-      "address": "Sector 18, Noida",
-      "estimatedTime": "45 min",
-    },
-    {
-      "id": 2,
-      "name": "Solar Hub Station",
-      "distance": "1.2 km",
-      "type": "solar",
-      "chargerTypes": ["Type 2", "CCS"],
-      "available": 2,
-      "total": 4,
-      "price": "₹10/kWh",
-      "rating": 4.8,
-      "address": "Green Park, Delhi",
-      "estimatedTime": "1 hour",
-    },
-    {
-      "id": 3,
-      "name": "City Center Charging",
-      "distance": "1.5 km",
-      "type": "fast",
-      "chargerTypes": ["CCS", "Type 2"],
-      "available": 6,
-      "total": 8,
-      "price": "₹13/kWh",
-      "rating": 4.6,
-      "address": "Connaught Place, Delhi",
-      "estimatedTime": "40 min",
-    },
-    {
-      "id": 4,
-      "name": "Metro Station Hub",
-      "distance": "2.0 km",
-      "type": "standard",
-      "chargerTypes": ["Type 2"],
-      "available": 3,
-      "total": 5,
-      "price": "₹8/kWh",
-      "rating": 4.3,
-      "address": "Rajiv Chowk Metro",
-      "estimatedTime": "2 hours",
-    },
-  ];
-
-  List<Map<String, dynamic>> get filteredStations {
-    if (filter == 'all') return stations;
-    return stations.where((s) => s['type'] == filter).toList();
+  List<Station> get filteredStations {
+    if (filter == 'all') return stationController.filteredStations;
+    return stationController.filteredStations.where((s) {
+      if (filter == 'solar') return s.type == 'solar';
+      if (filter == 'hybrid') return s.type == 'hybrid';
+      return true;
+    }).toList();
   }
 
   Color getTypeColor(String type) {
     switch (type) {
-      case 'fast':
+      case 'charge':
         return Colors.purpleAccent;
       case 'solar':
         return Colors.greenAccent;
-      case 'standard':
+      case 'hybrid':
         return Colors.cyanAccent;
       default:
         return Colors.white;
@@ -86,12 +39,12 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
 
   String getTypeLabel(String type) {
     switch (type) {
-      case 'fast':
+      case 'charge':
         return "Fast Charging";
       case 'solar':
         return "Solar Powered";
-      case 'standard':
-        return "Standard";
+      case 'hybrid':
+        return "hybrid";
       default:
         return type;
     }
@@ -111,9 +64,7 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
               Row(
                 children: [
                   IconButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
+                    onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
                       Icons.arrow_back_ios,
                       color: Colors.purpleAccent,
@@ -131,9 +82,9 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
               const SizedBox(height: 15),
 
               // Title
-              Text(
-                "Charging Stations ⚡",
-                style: const TextStyle(
+              const Text(
+                "Charging Stations ",
+                style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -153,9 +104,9 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     filterButton("All", "all"),
-                    filterButton("Fast", "fast"),
+
                     filterButton("Solar", "solar"),
-                    filterButton("Standard", "standard"),
+                    filterButton("Hybrid", "Hybrid"),
                   ],
                 ),
               ),
@@ -207,13 +158,13 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: getTypeColor(
-                                        s['type'],
+                                        s.type,
                                       ).withOpacity(0.2),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
                                       Icons.electric_bolt,
-                                      color: getTypeColor(s['type']),
+                                      color: getTypeColor(s.type),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -222,7 +173,7 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        s['name'],
+                                        s.name,
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.bold,
@@ -236,16 +187,16 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: getTypeColor(
-                                            s['type'],
+                                            s.type,
                                           ).withOpacity(0.2),
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
                                         ),
                                         child: Text(
-                                          getTypeLabel(s['type']),
+                                          getTypeLabel(s.type),
                                           style: TextStyle(
-                                            color: getTypeColor(s['type']),
+                                            color: getTypeColor(s.type),
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12,
                                           ),
@@ -259,68 +210,38 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    s['distance'],
+                                    "${s.position.latitude.toStringAsFixed(2)}, ${s.position.longitude.toStringAsFixed(2)}",
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  Text(
-                                    "${s['available']}/${s['total']} available",
-                                    style: const TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 12,
-                                    ),
-                                  ),
+                                  // Text(
+                                  //   "${s.available}",
+                                  //   style: const TextStyle(
+                                  //     color: Colors.grey,
+                                  //     fontSize: 12,
+                                  //   ),
+                                  // ),
                                 ],
                               ),
                             ],
                           ),
                           const SizedBox(height: 16),
 
-                          // Charger Types
-                          Row(
-                            children:
-                                s['chargerTypes']
-                                    .map<Widget>(
-                                      (c) => Container(
-                                        margin: const EdgeInsets.only(right: 8),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.grey[850],
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          c,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Price & Estimated Time
+                          // Price & Address
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                s['price'],
+                                s.price,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               Text(
-                                "Est. ${s['estimatedTime']}",
+                                s.address,
                                 style: const TextStyle(
                                   color: Colors.grey,
                                   fontSize: 12,

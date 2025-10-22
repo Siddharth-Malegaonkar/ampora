@@ -1,8 +1,19 @@
+import 'package:ampora/controller/Station_Controller.dart';
+import 'package:ampora/modal/StationModal.dart';
+import 'package:ampora/provider/MapStation_Provider.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:provider/provider.dart';
 
 class BookingScreen extends StatefulWidget {
-  final Map<String, dynamic> station;
-  const BookingScreen({super.key, required this.station});
+  final Station station;
+  final bool isInstantBooking;
+
+  const BookingScreen({
+    super.key,
+    required this.station,
+    this.isInstantBooking = true,
+  });
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -14,6 +25,36 @@ class _BookingScreenState extends State<BookingScreen> {
   String paymentMethod = "upi";
   int estimatedCharge = 25;
   bool showConfirmation = false;
+
+  String distance = "--";
+  String duration = "--";
+  StationController stationController = StationController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDistance();
+  }
+
+  Future<void> _loadDistance() async {
+    final mapController = context.read<MapStationProvider>();
+    final userPos = await mapController.requestLocationPermission();
+    if (userPos == null) return;
+
+    final info = await mapController.getRouteInfo(
+      LatLng(userPos.latitude, userPos.longitude),
+      widget.station.position,
+    );
+
+    setState(() {
+      distance = info['distance']!;
+      duration = info['duration']!;
+    });
+  }
+
+  String selectedChargingType = "AC Slow (Level 1/2)";
+
+  String selectedConnector = "Type 2 (Mennekes)";
 
   final List<String> dates = ["Today", "Tomorrow", "Oct 08", "Oct 09"];
   final List<Map<String, dynamic>> timeSlots = [
@@ -36,168 +77,48 @@ class _BookingScreenState extends State<BookingScreen> {
     Future.delayed(Duration(seconds: 3), () {
       Navigator.popUntil(context, (route) => route.isFirst); // back to home
     });
+
+    // // Here you can send booking data to admin or backend
+    // Map<String, dynamic> bookingData = {
+    //   "stationName": widget.station.name,
+    //   "stationAddress": widget.station.address,
+    //   "date": selectedDate,
+    //   "slot": selectedSlot,
+    //   "estimatedCharge": estimatedCharge,
+    //   "paymentMethod": paymentMethod,
+    //   "totalAmount": calculateTotal(),
+    // };
+  }
+
+  int calculateTotal() {
+    final pricePerKwh = int.parse(
+      widget.station.price.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    final totalPrice = pricePerKwh * estimatedCharge;
+    final platformFee = 10;
+    return totalPrice + platformFee;
   }
 
   @override
   Widget build(BuildContext context) {
     final station = widget.station;
-    final pricePerKwh = int.parse(
-      station['price'].replaceAll(RegExp(r'[^0-9]'), ''),
-    );
-    final totalPrice = pricePerKwh * estimatedCharge;
-    final platformFee = 10;
-    final finalTotal = totalPrice + platformFee;
+    final finalTotal = calculateTotal();
     final coinsEarned = (finalTotal * 0.1).floor();
-
-    if (showConfirmation) {
-      return Scaffold(
-        backgroundColor: Color(0xFF0C0C0E),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF4ADE80), Color(0xFF3BC770)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.greenAccent.withOpacity(0.5),
-                      blurRadius: 40,
-                    ),
-                  ],
-                ),
-                width: 96,
-                height: 96,
-                child: Icon(Icons.check_circle, color: Colors.white, size: 48),
-              ),
-              SizedBox(height: 16),
-              Text(
-                "Booking Confirmed!",
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              Text(
-                "Your charging slot has been successfully booked",
-                style: TextStyle(color: Color(0xFFC4C4C4)),
-              ),
-              SizedBox(height: 16),
-              Container(
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Color(0xFF1A1A1F),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Color(0xFF9B5DE5).withOpacity(0.2)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Station",
-                          style: TextStyle(color: Color(0xFFC4C4C4)),
-                        ),
-                        Text(
-                          "${station['name']}",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Date & Time",
-                          style: TextStyle(color: Color(0xFFC4C4C4)),
-                        ),
-                        Text(
-                          "$selectedDate, $selectedSlot",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Amount Paid",
-                          style: TextStyle(color: Color(0xFFC4C4C4)),
-                        ),
-                        Text(
-                          "₹$finalTotal",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF4ADE80),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Coins Earned",
-                          style: TextStyle(color: Color(0xFFC4C4C4)),
-                        ),
-                        Text(
-                          "+$coinsEarned Coins",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.yellow,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 16),
-              Text(
-                "Redirecting to home...",
-                style: TextStyle(color: Color(0xFFC4C4C4)),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final instantBooking = widget.isInstantBooking;
 
     return Scaffold(
       backgroundColor: Color(0xFF0C0C0E),
-      // appBar: AppBar(
-      //   backgroundColor: Colors.black,
-      //   title: Text("Book Charging Slot"),
-      //   leading: IconButton(
-      //     icon: Icon(Icons.arrow_back, color: Color(0xFF9B5DE5)),
-      //     onPressed: () => Navigator.pop(context),
-      //   ),
-      // ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Back Button
               Row(
                 children: [
                   IconButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
+                    onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
                       Icons.arrow_back_ios,
                       color: Colors.purpleAccent,
@@ -205,21 +126,20 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
                   Text(
                     "Back",
-                    style: TextStyle(
-                      color: Colors.purpleAccent.withOpacity(0.2),
-
-                      fontSize: 20,
-                    ),
+                    style: TextStyle(color: Colors.purpleAccent, fontSize: 20),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
+
+              // Header
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Book Charging Slot",
+                      "Book Charging ",
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -236,7 +156,7 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 15),
 
-              // Station summary
+              // Station Summary
               Container(
                 padding: EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -261,7 +181,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "${station['name']}",
+                            "${station.name}",
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
@@ -270,12 +190,12 @@ class _BookingScreenState extends State<BookingScreen> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            "${station['address']}",
+                            "${station.address}",
                             style: TextStyle(color: Colors.white70),
                           ),
                           SizedBox(height: 4),
                           Text(
-                            "Distance: ${station['distance']} • Price: ${station['price']}",
+                            "Distance: ${distance} • Price: ${station.price}",
                             style: TextStyle(color: Colors.white70),
                           ),
                         ],
@@ -286,9 +206,13 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 16),
 
-              // Date selection
+              if (widget.isInstantBooking) ...[dateTimeSelection()],
+
+              SizedBox(height: 20),
+
+              // Charging Type
               Text(
-                "Select Date",
+                "Select Charging Type",
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -300,10 +224,11 @@ class _BookingScreenState extends State<BookingScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children:
-                      dates.map((date) {
-                        bool selected = date == selectedDate;
+                      station.chargerTypes.map((type) {
+                        bool selected = type == selectedChargingType;
                         return GestureDetector(
-                          onTap: () => setState(() => selectedDate = date),
+                          onTap:
+                              () => setState(() => selectedChargingType = type),
                           child: Container(
                             margin: EdgeInsets.only(right: 8),
                             padding: EdgeInsets.symmetric(
@@ -318,7 +243,7 @@ class _BookingScreenState extends State<BookingScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              date,
+                              type,
                               style: TextStyle(color: Colors.white),
                             ),
                           ),
@@ -328,9 +253,9 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 16),
 
-              // Time slot selection
+              //Connector
               Text(
-                "Select Time Slot",
+                "Select Connector",
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -342,14 +267,10 @@ class _BookingScreenState extends State<BookingScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children:
-                    timeSlots.map((slot) {
-                      bool selected = slot['time'] == selectedSlot;
+                    station.connectors.map((conn) {
+                      bool selected = conn == selectedConnector;
                       return GestureDetector(
-                        onTap:
-                            slot['available']
-                                ? () =>
-                                    setState(() => selectedSlot = slot['time'])
-                                : null,
+                        onTap: () => setState(() => selectedConnector = conn),
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: 12,
@@ -357,15 +278,11 @@ class _BookingScreenState extends State<BookingScreen> {
                           ),
                           decoration: BoxDecoration(
                             color:
-                                selected
-                                    ? Color(0xFF9B5DE5)
-                                    : slot['available']
-                                    ? Colors.grey[850]
-                                    : Colors.grey[700],
+                                selected ? Color(0xFF9B5DE5) : Colors.grey[850],
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            slot['time'],
+                            conn,
                             style: TextStyle(color: Colors.white),
                           ),
                         ),
@@ -432,8 +349,7 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 16),
 
-              // Payment Method Selection
-              SizedBox(height: 16),
+              // Payment Selection
               Text(
                 "Payment Method",
                 style: TextStyle(
@@ -470,110 +386,39 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
                 ],
               ),
-              // Price Breakdown
-              SizedBox(height: 16),
+
+              SizedBox(height: 20),
+
+              // Booking Summary
               Container(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Color(0xFF1A1A1F),
+                  color: const Color(0xFF1A1A1F),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Color(0xFF9B5DE5).withOpacity(0.2)),
+                  border: Border.all(
+                    color: const Color(0xFF9B5DE5).withOpacity(0.2),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Price Breakdown",
+                      "Booking Summary",
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Charging ($estimatedCharge kWh × ${station["price"]})",
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                        Text(
-                          "₹$totalPrice",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Platform Fee",
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                        Text(
-                          "₹$platformFee",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 6),
-                    Divider(color: Colors.grey[700]),
-                    SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Total Amount",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Text(
-                          "₹$finalTotal",
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF9B5DE5),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 12),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Color(0xFFFFD700).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Color(0xFFFFD700).withOpacity(0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "You'll earn AMPORA Coins",
-                            style: TextStyle(
-                              color: Color(0xFFFFD700),
-                              fontSize: 12,
-                            ),
-                          ),
-                          Text(
-                            "+$coinsEarned",
-                            style: TextStyle(
-                              color: Color(0xFFFFD700),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    const SizedBox(height: 10),
+                    summaryRow("Station", station.name),
+                    summaryRow("Date", selectedDate),
+                    summaryRow("charging Type", selectedChargingType),
+                    summaryRow("Connector", selectedConnector),
+                    summaryRow("Time Slot", selectedSlot ?? "--"),
+                    summaryRow("Charge", "$estimatedCharge kWh"),
+                    summaryRow("Payment", paymentMethod.toUpperCase()),
+                    summaryRow("Total", "₹$finalTotal"),
                   ],
                 ),
               ),
@@ -583,14 +428,22 @@ class _BookingScreenState extends State<BookingScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: selectedSlot != null ? handleConfirmBooking : null,
+                  onPressed:
+                      (!widget.isInstantBooking || selectedSlot != null)
+                          ? handleConfirmBooking
+                          : null,
+
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Color(0xFF9B5DE5),
                     padding: EdgeInsets.all(16),
                   ),
                   child: Text(
                     "Confirm Booking - ₹$finalTotal",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black,
+                    ),
                   ),
                 ),
               ),
@@ -601,6 +454,114 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
+  Widget dateTimeSelection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Date Selection
+        Text(
+          "Select Date",
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children:
+                dates.map((date) {
+                  bool selected = date == selectedDate;
+                  return GestureDetector(
+                    onTap: () => setState(() => selectedDate = date),
+                    child: Container(
+                      margin: EdgeInsets.only(right: 8),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? Color(0xFF9B5DE5) : Colors.grey[850],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(date, style: TextStyle(color: Colors.white)),
+                    ),
+                  );
+                }).toList(),
+          ),
+        ),
+        SizedBox(height: 16),
+
+        // Time Slot Selection
+        Text(
+          "Select Time Slot",
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children:
+              timeSlots.map((slot) {
+                bool isSelected = slot['time'] == selectedSlot;
+                bool isAvailable = slot['available'];
+
+                return GestureDetector(
+                  onTap:
+                      isAvailable
+                          ? () => setState(() => selectedSlot = slot['time'])
+                          : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          isAvailable
+                              ? (isSelected
+                                  ? Color(0xFF9B5DE5)
+                                  : Colors.grey[850])
+                              : Colors.grey[700],
+                      borderRadius: BorderRadius.circular(12),
+                      border:
+                          isSelected
+                              ? Border.all(color: Color(0xFF9B5DE5), width: 2)
+                              : null,
+                      boxShadow:
+                          isSelected
+                              ? [
+                                BoxShadow(
+                                  color: Color(0xFF9B5DE5).withOpacity(0.4),
+                                  blurRadius: 8,
+                                ),
+                              ]
+                              : [],
+                    ),
+                    child: Text(
+                      slot['time'],
+                      style: TextStyle(
+                        color: isAvailable ? Colors.white : Colors.white38,
+                        fontWeight:
+                            isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+        ),
+      ],
+    );
+  }
+
+  // ---------------- Payment Option Widget ----------------
   Widget paymentOption(
     String title,
     String subtitle,
@@ -666,6 +627,23 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ---------------- Booking Summary Row ----------------
+  Widget summaryRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(color: Colors.white70)),
+          Text(
+            value,
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

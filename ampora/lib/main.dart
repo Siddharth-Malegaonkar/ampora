@@ -1,8 +1,12 @@
-import 'package:ampora/view/BottomNavigation_Screen.dart';
-import 'package:ampora/view/Splash_Screen.dart';
+import 'package:ampora/provider/MapStation_Provider.dart';
+
 import 'package:ampora/provider/Vehicle_Provider.dart';
+
+import 'package:ampora/view/Splash_Screen.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'package:flutter/material.dart';
+
 import 'package:provider/provider.dart';
 
 void main() async {
@@ -20,14 +24,16 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => VehicleProvider()),
+
+        ChangeNotifierProvider(create: (_) => MapStationProvider()),
       ],
-      child: const MyApp(),
+      child: const MainApp(),
     ),
   );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MainApp extends StatelessWidget {
+  const MainApp({super.key});
 
   @override
   Widget build(BuildContext context) {

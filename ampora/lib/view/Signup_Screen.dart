@@ -20,14 +20,16 @@ class _SignUpPageState extends State<SignUpPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final _formKey = GlobalKey<FormState>();
 
-  Future<void> _saveUserLocally(String email, String password, String firstName) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString('email', email);
-  await prefs.setString('password', password);
-  await prefs.setString('first_name', firstName);
-}
-
-
+  Future<void> _saveUserLocally(
+    String email,
+    String password,
+    String firstName,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('email', email);
+    await prefs.setString('password', password);
+    await prefs.setString('first_name', firstName);
+  }
 
   // Controllers
   final TextEditingController firstNameController = TextEditingController();
@@ -56,119 +58,143 @@ class _SignUpPageState extends State<SignUpPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => Wrap(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.camera_alt, color: Colors.white),
-            title: const Text("Take Photo", style: TextStyle(color: Colors.white)),
-            onTap: () async {
-              Navigator.pop(context);
-              final picked = await ImagePicker().pickImage(source: ImageSource.camera);
-              if (picked != null) setState(() => _profileImage = File(picked.path));
-            },
+      builder:
+          (context) => Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Colors.white),
+                title: const Text(
+                  "Take Photo",
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final picked = await ImagePicker().pickImage(
+                    source: ImageSource.camera,
+                  );
+                  if (picked != null)
+                    setState(() => _profileImage = File(picked.path));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Colors.white),
+                title: const Text(
+                  "Choose from Gallery",
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final picked = await ImagePicker().pickImage(
+                    source: ImageSource.gallery,
+                  );
+                  if (picked != null)
+                    setState(() => _profileImage = File(picked.path));
+                },
+              ),
+            ],
           ),
-          ListTile(
-            leading: const Icon(Icons.photo_library, color: Colors.white),
-            title: const Text("Choose from Gallery", style: TextStyle(color: Colors.white)),
-            onTap: () async {
-              Navigator.pop(context);
-              final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-              if (picked != null) setState(() => _profileImage = File(picked.path));
-            },
+    );
+  }
+
+  Future<void> _signUpUser() async {
+    if (!_acceptedTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "You must accept the Privacy Policy and Data Processing Agreement.",
           ),
-        ],
-      ),
-    );
-  }
-Future<void> _signUpUser() async {
-  if (!_acceptedTerms) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("You must accept the Privacy Policy and Data Processing Agreement."),
-      ),
-    );
-    return;
-  }
+        ),
+      );
+      return;
+    }
 
-  final email = emailController.text.trim();
-  final password = passwordController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
 
-  if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
 
-  if (!email.endsWith("@gmail.com")) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Only Gmail addresses are allowed!")),
-    );
-    return;
-  }
+    if (!email.endsWith("@gmail.com")) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Only Gmail addresses are allowed!")),
+      );
+      return;
+    }
 
-  try {
-  // Attempt to create a new user
-  UserCredential userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
-    email: email,
-    password: password,
-  );
-
-  String uid = userCredential.user!.uid;
-
-  // Save to Firestore
-  await _firestore.collection("users").doc(uid).set({
-    "first_name": firstNameController.text.trim(),
-    "last_name": lastNameController.text.trim(),
-    "phone": phoneController.text.trim(),
-    "dob": dobController.text.trim(),
-    "email": email,
-    "created_at": FieldValue.serverTimestamp(),
-  });
-
-  await _saveUserLocally(email, password, firstNameController.text.trim());
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text("Account created successfully!")),
-  );
-
-  Navigator.pushReplacement(
-    context,
-    MaterialPageRoute(builder: (context) => const HomeScreen()),
-  );
-} on FirebaseAuthException catch (e) {
-  if (e.code == 'email-already-in-use') {
-    // Email already exists → try to sign in instead
     try {
-      await _firebaseAuth.signInWithEmailAndPassword(email: email, password: password);
+      // Attempt to create a new user
+      UserCredential userCredential = await _firebaseAuth
+          .createUserWithEmailAndPassword(email: email, password: password);
 
-      // if sign in successful, optional: update local prefs / fetch profile
+      String uid = userCredential.user!.uid;
+
+      // Save to Firestore
+      await _firestore.collection("users").doc(uid).set({
+        "first_name": firstNameController.text.trim(),
+        "last_name": lastNameController.text.trim(),
+        "phone": phoneController.text.trim(),
+        "dob": dobController.text.trim(),
+        "email": email,
+        "created_at": FieldValue.serverTimestamp(),
+      });
+
       await _saveUserLocally(email, password, firstNameController.text.trim());
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Signed in successfully.")),
+        const SnackBar(content: Text("Account created successfully!")),
       );
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(builder: (context) => const LoginPage()),
       );
-    } on FirebaseAuthException catch (signInError) {
-      // Wrong password or other sign-in issue
-      if (signInError.code == 'wrong-password') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Email already exists — the password is incorrect. Please log in or reset password.")),
-        );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        // Email already exists → try to sign in instead
+        try {
+          await _firebaseAuth.signInWithEmailAndPassword(
+            email: email,
+            password: password,
+          );
+
+          // if sign in successful, optional: update local prefs / fetch profile
+          await _saveUserLocally(
+            email,
+            password,
+            firstNameController.text.trim(),
+          );
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Signed in successfully.")),
+          );
+
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const HomeScreen()),
+          );
+        } on FirebaseAuthException catch (signInError) {
+          // Wrong password or other sign-in issue
+          if (signInError.code == 'wrong-password') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  "Email already exists — the password is incorrect. Please log in or reset password.",
+                ),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(signInError.message ?? "Sign-in failed")),
+            );
+          }
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(signInError.message ?? "Sign-in failed")),
-        );
+        // Any other create-user error
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message ?? "Signup failed")));
       }
     }
-  } else {
-    // Any other create-user error
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(e.message ?? "Signup failed")),
-    );
   }
-}
-}
-
 
   Widget _buildTextField({
     required String hint,
@@ -182,35 +208,50 @@ Future<void> _signUpUser() async {
     return Container(
       width: double.infinity,
       height: 56,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(23),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(23)),
       child: TextField(
         controller: controller,
         obscureText: isPassword ? _obscurePassword : false,
         readOnly: readOnly,
         onTap: onTap,
         focusNode: focusNode,
-        style: const TextStyle(color: Colors.white, fontSize: 14, fontFamily: "Arimo"),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontFamily: "Arimo",
+        ),
         decoration: InputDecoration(
           prefixIcon: Icon(icon, color: const Color(0xFF9B5DE5), size: 20),
-          suffixIcon: isPassword
-              ? IconButton(
-                  icon: Icon(
-                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                    color: const Color(0xFF9B5DE5),
-                    size: 20,
-                  ),
-                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                )
-              : null,
+          suffixIcon:
+              isPassword
+                  ? IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: const Color(0xFF9B5DE5),
+                      size: 20,
+                    ),
+                    onPressed:
+                        () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                  )
+                  : null,
           hintText: hint,
-          hintStyle: const TextStyle(color: Color(0xFFC4C4C4), fontSize: 14, fontFamily: "Arimo"),
+          hintStyle: const TextStyle(
+            color: Color(0xFFC4C4C4),
+            fontSize: 14,
+            fontFamily: "Arimo",
+          ),
           filled: true,
           fillColor: const Color(0xFF1A1A1F),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(23),
-            borderSide: BorderSide(color: const Color(0xFF9B5DE5).withOpacity(0.35), width: 1.5),
+            borderSide: BorderSide(
+              color: const Color(0xFF9B5DE5).withOpacity(0.35),
+              width: 1.5,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(23),
@@ -236,7 +277,10 @@ Future<void> _signUpUser() async {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26843500),
                 gradient: RadialGradient(
-                  colors: [const Color(0xFF9B5DE5).withOpacity(0.25), Colors.transparent],
+                  colors: [
+                    const Color(0xFF9B5DE5).withOpacity(0.25),
+                    Colors.transparent,
+                  ],
                   radius: 1.2,
                   center: Alignment.center,
                 ),
@@ -250,7 +294,12 @@ Future<void> _signUpUser() async {
 
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(left: 24, right: 24, top: 1, bottom: 30),
+              padding: const EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 1,
+                bottom: 30,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -272,8 +321,18 @@ Future<void> _signUpUser() async {
                         CircleAvatar(
                           radius: 50,
                           backgroundColor: const Color(0xFF1A1A1F),
-                          backgroundImage: _profileImage != null ? FileImage(_profileImage!) : null,
-                          child: _profileImage == null ? const Icon(Icons.camera_alt, color: Colors.white, size: 40) : null,
+                          backgroundImage:
+                              _profileImage != null
+                                  ? FileImage(_profileImage!)
+                                  : null,
+                          child:
+                              _profileImage == null
+                                  ? const Icon(
+                                    Icons.camera_alt,
+                                    color: Colors.white,
+                                    size: 40,
+                                  )
+                                  : null,
                         ),
                         GestureDetector(
                           onTap: _pickProfileImage,
@@ -283,7 +342,11 @@ Future<void> _signUpUser() async {
                               color: Color(0xFF9B5DE5),
                             ),
                             padding: const EdgeInsets.all(6),
-                            child: const Icon(Icons.edit, size: 18, color: Colors.white),
+                            child: const Icon(
+                              Icons.edit,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
@@ -291,13 +354,32 @@ Future<void> _signUpUser() async {
                     const SizedBox(height: 30),
                     Row(
                       children: [
-                        Expanded(child: _buildTextField(hint: "First Name", icon: Icons.person, controller: firstNameController, focusNode: firstNameFocus)),
+                        Expanded(
+                          child: _buildTextField(
+                            hint: "First Name",
+                            icon: Icons.person,
+                            controller: firstNameController,
+                            focusNode: firstNameFocus,
+                          ),
+                        ),
                         const SizedBox(width: 12),
-                        Expanded(child: _buildTextField(hint: "Last Name", icon: Icons.person_outline, controller: lastNameController, focusNode: lastNameFocus)),
+                        Expanded(
+                          child: _buildTextField(
+                            hint: "Last Name",
+                            icon: Icons.person_outline,
+                            controller: lastNameController,
+                            focusNode: lastNameFocus,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _buildTextField(hint: "Phone Number", icon: Icons.phone, controller: phoneController, focusNode: phoneFocus),
+                    _buildTextField(
+                      hint: "Phone Number",
+                      icon: Icons.phone,
+                      controller: phoneController,
+                      focusNode: phoneFocus,
+                    ),
                     const SizedBox(height: 16),
                     _buildTextField(
                       hint: "Date of Birth",
@@ -313,16 +395,28 @@ Future<void> _signUpUser() async {
                         );
                         if (pickedDate != null) {
                           setState(() {
-                            dobController.text = "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
+                            dobController.text =
+                                "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
                           });
                         }
                       },
                       focusNode: dobFocus,
                     ),
                     const SizedBox(height: 16),
-                    _buildTextField(hint: "Email", icon: Icons.email, controller: emailController, focusNode: emailFocus),
+                    _buildTextField(
+                      hint: "Email",
+                      icon: Icons.email,
+                      controller: emailController,
+                      focusNode: emailFocus,
+                    ),
                     const SizedBox(height: 16),
-                    _buildTextField(hint: "Password", icon: Icons.lock, controller: passwordController, isPassword: true, focusNode: passwordFocus),
+                    _buildTextField(
+                      hint: "Password",
+                      icon: Icons.lock,
+                      controller: passwordController,
+                      isPassword: true,
+                      focusNode: passwordFocus,
+                    ),
                     const SizedBox(height: 10),
 
                     // Terms
@@ -330,28 +424,60 @@ Future<void> _signUpUser() async {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         GestureDetector(
-                          onTap: () => setState(() => _acceptedTerms = !_acceptedTerms),
+                          onTap:
+                              () => setState(
+                                () => _acceptedTerms = !_acceptedTerms,
+                              ),
                           child: Container(
                             width: 17,
                             height: 17,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFF9B5DE5), width: 2),
-                              color: _acceptedTerms ? const Color(0xFF9B5DE5) : Colors.transparent,
+                              border: Border.all(
+                                color: const Color(0xFF9B5DE5),
+                                width: 2,
+                              ),
+                              color:
+                                  _acceptedTerms
+                                      ? const Color(0xFF9B5DE5)
+                                      : Colors.transparent,
                             ),
-                            child: _acceptedTerms ? const Icon(Icons.check, size: 13, color: Colors.white) : null,
+                            child:
+                                _acceptedTerms
+                                    ? const Icon(
+                                      Icons.check,
+                                      size: 13,
+                                      color: Colors.white,
+                                    )
+                                    : null,
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: RichText(
                             text: TextSpan(
-                              style: const TextStyle(fontSize: 11, color: Color(0xFFC4C4C4)),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFFC4C4C4),
+                              ),
                               children: [
-                                const TextSpan(text: "I accept Ampora's use of my data for the service and everything else described in the "),
-                                TextSpan(text: "Privacy Policy", style: const TextStyle(color: Color(0xFF9B5DE5))),
+                                const TextSpan(
+                                  text:
+                                      "I accept Ampora's use of my data for the service and everything else described in the ",
+                                ),
+                                TextSpan(
+                                  text: "Privacy Policy",
+                                  style: const TextStyle(
+                                    color: Color(0xFF9B5DE5),
+                                  ),
+                                ),
                                 const TextSpan(text: " and "),
-                                TextSpan(text: "Data Processing Agreement", style: const TextStyle(color: Color(0xFF9B5DE5))),
+                                TextSpan(
+                                  text: "Data Processing Agreement",
+                                  style: const TextStyle(
+                                    color: Color(0xFF9B5DE5),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -366,15 +492,38 @@ Future<void> _signUpUser() async {
                         width: double.infinity,
                         height: 56,
                         decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(23), right: Radius.circular(23)),
-                          gradient: const LinearGradient(colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)], begin: Alignment.centerLeft, end: Alignment.centerRight),
-                          boxShadow: [BoxShadow(color: const Color(0xFF9B5DE5).withOpacity(0.7), blurRadius: 16, spreadRadius: 3, offset: const Offset(0, 6))],
+                          borderRadius: const BorderRadius.horizontal(
+                            left: Radius.circular(23),
+                            right: Radius.circular(23),
+                          ),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF9B5DE5).withOpacity(0.7),
+                              blurRadius: 16,
+                              spreadRadius: 3,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
                         ),
                         child: const Align(
                           alignment: Alignment.centerLeft,
                           child: Padding(
                             padding: EdgeInsets.only(left: 20),
-                            child: Text("SIGN UP", style: TextStyle(color: Colors.white, fontSize: 16, letterSpacing: 0.4, fontFamily: "Arimo", fontWeight: FontWeight.w600)),
+                            child: Text(
+                              "SIGN UP",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                letterSpacing: 0.4,
+                                fontFamily: "Arimo",
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -389,8 +538,8 @@ Future<void> _signUpUser() async {
                         const Text(
                           "Already have an account? ",
                           style: TextStyle(
-                            color: Colors.white,       // white text
-                            fontSize: 10,              // small font
+                            color: Colors.white, // white text
+                            fontSize: 10, // small font
                           ),
                         ),
                         GestureDetector(
@@ -398,13 +547,17 @@ Future<void> _signUpUser() async {
                             // replace LoginPage() with your actual login page widget if different
                             Navigator.pushReplacement(
                               context,
-                              MaterialPageRoute(builder: (context) => const LoginPage()),
+                              MaterialPageRoute(
+                                builder: (context) => const LoginPage(),
+                              ),
                             );
                           },
                           child: const Text(
                             "Log in",
                             style: TextStyle(
-                              color: Color(0xFF9B5DE5), // same color as Privacy Policy link / signup gradient
+                              color: Color(
+                                0xFF9B5DE5,
+                              ), // same color as Privacy Policy link / signup gradient
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),

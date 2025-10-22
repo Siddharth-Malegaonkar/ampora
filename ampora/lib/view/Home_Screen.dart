@@ -4,15 +4,13 @@ import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BatterySwap_Screen.dart';
 import 'package:ampora/view/ChargingStations_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
-//import 'package:carousel_slider/carousel_slider.dart';
-//import 'package:dots_indicator/dots_indicator.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'package:url_launcher/url_launcher.dart';
-
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,17 +21,17 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // Animation controllers and states
-bool _isCharging = false;
-bool _isSwapping = false;
-bool _isFinding = false;
+  bool _isCharging = false;
+  bool _isSwapping = false;
+  bool _isFinding = false;
 
-late AnimationController _swapController;
-late AnimationController _findController;
-late Animation<double> _find3DRotation;
-late Animation<double> _findScale;
-late AnimationController _headerController;
-late Animation<Offset> _slideAnimation;
-late Animation<double> _fadeAnimation;
+  late AnimationController _swapController;
+  late AnimationController _findController;
+  late Animation<double> _find3DRotation;
+  late Animation<double> _findScale;
+  late AnimationController _headerController;
+  late Animation<Offset> _slideAnimation;
+  late Animation<double> _fadeAnimation;
 
   final PageController _pageController = PageController();
 
@@ -54,27 +52,27 @@ late Animation<double> _fadeAnimation;
   ];
 
   double _currentBannerPosition = 0.0;
-  
-  List<String> bannerImages = [
-  "assets/images/be6.jpg",
-  "assets/images/ather3.webp",
-  "assets/images/lotus_eletre.jpg",
-  "assets/images/ola.jpeg",
-  "assets/images/iqube.jpg", 
-];
 
-List<String> bannerUrls = [
-  "https://www.mahindraelectricsuv.com/esuv/be-6/MBE6.html/",
-  "https://www.atherenergy.com/",
-  "https://www.lotuscars.com/en-IN/eletre/",
-  "https://www.olaelectric.com/",
-  "https://www.chetak.com/",
-];
+  List<String> bannerImages = [
+    "assets/images/be6.jpg",
+    "assets/images/ather3.webp",
+    "assets/images/lotus_eletre.jpg",
+    "assets/images/ola.jpeg",
+    "assets/images/iqube.jpg",
+  ];
+
+  List<String> bannerUrls = [
+    "https://www.mahindraelectricsuv.com/esuv/be-6/MBE6.html/",
+    "https://www.atherenergy.com/",
+    "https://www.lotuscars.com/en-IN/eletre/",
+    "https://www.olaelectric.com/",
+    "https://www.chetak.com/",
+  ];
 
   @override
   void initState() {
     super.initState();
-        _swapController = AnimationController(
+    _swapController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
     );
@@ -92,7 +90,6 @@ List<String> bannerUrls = [
       CurvedAnimation(parent: _findController, curve: Curves.easeInOut),
     );
     Timer.periodic(const Duration(seconds: 3), (Timer timer) {
-      
       if (_pageController.hasClients) {
         int nextPage = (_currentBannerIndex.toInt() + 1) % bannerImages.length;
         _pageController.animateToPage(
@@ -105,49 +102,49 @@ List<String> bannerUrls = [
 
     _loadUserName();
     //  Header animation setup
-      _headerController = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1200),
-      );
+    _headerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
 
-      // Slide from left to right for "Hey User"
-      _slideAnimation = Tween<Offset>(
-        begin: const Offset(-1.5, 0), // start off-screen
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: _headerController, curve: Curves.easeOut));
+    // Slide from left to right for "Hey User"
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(-1.5, 0), // start off-screen
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _headerController, curve: Curves.easeOut),
+    );
 
-      // Fade-in for subtitle
-      _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(
-          parent: _headerController,
-          curve: const Interval(0.6, 1.0, curve: Curves.easeIn),
-        ),
-      );
+    // Fade-in for subtitle
+    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(
+        parent: _headerController,
+        curve: const Interval(0.6, 1.0, curve: Curves.easeIn),
+      ),
+    );
 
-      // Start animation
-      _headerController.forward();
-        }
+    // Start animation
+    _headerController.forward();
+  }
 
-        @override
-        void dispose() {
-          _pageController.dispose();
-          _swapController.dispose();
-          _findController.dispose();
-          _headerController.dispose();
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _swapController.dispose();
+    _findController.dispose();
+    _headerController.dispose();
 
-          super.dispose();
-        }
+    super.dispose();
+  }
 
-        String? _firstName;
+  String? _firstName;
 
-
-      Future<void> _loadUserName() async {
-        final prefs = await SharedPreferences.getInstance();
-        setState(() {
-          _firstName = prefs.getString('first_name') ?? 'User';
-        });
-      }
-
+  Future<void> _loadUserName() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _firstName = prefs.getString('first_name') ?? 'User';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +190,7 @@ List<String> bannerUrls = [
                         'Ready to charge your journey?',
                         style: TextStyle(color: Color(0xFFC4C4C4)),
                       ),
-                    ), 
+                    ),
                   ],
                 ),
               ),
@@ -218,12 +215,18 @@ List<String> bannerUrls = [
                         },
                         itemBuilder: (context, index) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8.0,
+                              vertical: 6.0,
+                            ),
                             child: InkWell(
                               onTap: () async {
                                 final Uri url = Uri.parse(bannerUrls[index]);
                                 if (await canLaunchUrl(url)) {
-                                  await launchUrl(url, mode: LaunchMode.externalApplication);
+                                  await launchUrl(
+                                    url,
+                                    mode: LaunchMode.externalApplication,
+                                  );
                                 }
                               },
                               borderRadius: BorderRadius.circular(20),
@@ -231,7 +234,9 @@ List<String> bannerUrls = [
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(20),
-                                  color: Colors.grey[900], // Dark background for better contrast
+                                  color:
+                                      Colors
+                                          .grey[900], // Dark background for better contrast
                                   boxShadow: [
                                     // Main dark drop shadow for depth
                                     BoxShadow(
@@ -242,7 +247,9 @@ List<String> bannerUrls = [
                                     ),
                                     // Subtle purple glow to match AMPORA style
                                     BoxShadow(
-                                      color: const Color(0xFF9B5DE5).withOpacity(0.3),
+                                      color: const Color(
+                                        0xFF9B5DE5,
+                                      ).withOpacity(0.3),
                                       offset: const Offset(0, 0),
                                       blurRadius: 25,
                                       spreadRadius: -5,
@@ -319,7 +326,6 @@ List<String> bannerUrls = [
                       ),
                     ),
 
-
                     SizedBox(height: 16),
                     //ad banners
 
@@ -358,135 +364,176 @@ List<String> bannerUrls = [
                         ),
                         SizedBox(height: 12),
                         Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      //  BOOK CHARGING BUTTON
-                      Expanded(
-                          child: GestureDetector(
-                            onTap: () async {
-                              setState(() => _isCharging = true);
-                              await Future.delayed(const Duration(milliseconds: 900));
-                              setState(() => _isCharging = false);
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            //  BOOK CHARGING BUTTON
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  setState(() => _isCharging = true);
+                                  await Future.delayed(
+                                    const Duration(milliseconds: 900),
+                                  );
+                                  setState(() => _isCharging = false);
 
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (context) => ChargingStationsScreen()),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
-                                ),
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF9B5DE5).withOpacity(0.3),
-                                    blurRadius: 20,
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) => ChargingStationsScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 18,
                                   ),
-                                ],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: 40,
-                                    height: 28,
-                                    child: Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        // Charging fill (stays fixed)
-                                        Positioned(
-                                          bottom: 8.4, // animation position
-                                          left: 5,
-                                          child: Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 900),
-                                              width: _isCharging ? 24 : 2, // left → right fill
-                                              height: 12,
-                                              decoration: BoxDecoration(
-                                                gradient: const LinearGradient(
-                                                  colors: [Color(0xFF00FFAA), Color(0xFF00E676)],
-                                                  begin: Alignment.centerLeft,
-                                                  end: Alignment.centerRight,
-                                                ),
-                                                borderRadius: BorderRadius.circular(3),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                        // Battery outline
-                                        Positioned(
-                                          top: -6, // to shift icon position
-                                          left: 0,
-                                          right: 0,
-                                          child: Icon(
-                                            LucideIcons.battery,
-                                            color: Colors.white,
-                                            size: 40,
-                                          ),
-                                        ),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF9B5DE5),
+                                        Color(0xFFA259FF),
                                       ],
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Book Charging',
-                                    style: TextStyle(color: Colors.white, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(width: 12),
-                        // Swap Battery
-                        Expanded(
-                            child: GestureDetector(
-                              onTap: () async {
-                                await _swapController.forward(from: 0);
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (context) => BatterySwapScreen()),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF00E5FF), Color(0xFF00B8D4)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Column(
-                                  children: [
-                                    AnimatedBuilder(
-                                      animation: _swapController,
-                                      builder: (context, child) {
-                                        return Transform.rotate(
-                                          angle: _swapController.value * 6.28, // anticlockwise rotation
-                                          child: child,
-                                        );
-                                      },
-                                      child: const Icon(
-                                        LucideIcons.refreshCw,
-                                        color: Color(0xFF0C0C0E),
-                                        size: 28,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(
+                                          0xFF9B5DE5,
+                                        ).withOpacity(0.3),
+                                        blurRadius: 20,
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    const Text(
-                                      'Swap Battery',
-                                      style: TextStyle(color: Color(0xFF0C0C0E), fontSize: 12),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 40,
+                                        height: 28,
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            // Charging fill (stays fixed)
+                                            Positioned(
+                                              bottom: 8.4, // animation position
+                                              left: 5,
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: AnimatedContainer(
+                                                  duration: const Duration(
+                                                    milliseconds: 900,
+                                                  ),
+                                                  width:
+                                                      _isCharging
+                                                          ? 24
+                                                          : 2, // left → right fill
+                                                  height: 12,
+                                                  decoration: BoxDecoration(
+                                                    gradient:
+                                                        const LinearGradient(
+                                                          colors: [
+                                                            Color(0xFF00FFAA),
+                                                            Color(0xFF00E676),
+                                                          ],
+                                                          begin:
+                                                              Alignment
+                                                                  .centerLeft,
+                                                          end:
+                                                              Alignment
+                                                                  .centerRight,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          3,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+
+                                            // Battery outline
+                                            Positioned(
+                                              top: -6, // to shift icon position
+                                              left: 0,
+                                              right: 0,
+                                              child: Icon(
+                                                LucideIcons.battery,
+                                                color: Colors.white,
+                                                size: 40,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'Book Charging',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
 
+                            SizedBox(width: 12),
+                            // Swap Battery
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  await _swapController.forward(from: 0);
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => BatterySwapScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF00E5FF),
+                                        Color(0xFF00B8D4),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      AnimatedBuilder(
+                                        animation: _swapController,
+                                        builder: (context, child) {
+                                          return Transform.rotate(
+                                            angle:
+                                                _swapController.value *
+                                                6.28, // anticlockwise rotation
+                                            child: child,
+                                          );
+                                        },
+                                        child: const Icon(
+                                          LucideIcons.refreshCw,
+                                          color: Color(0xFF0C0C0E),
+                                          size: 28,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'Swap Battery',
+                                        style: TextStyle(
+                                          color: Color(0xFF0C0C0E),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
 
                             SizedBox(width: 12),
 
@@ -989,6 +1036,7 @@ List<String> bannerUrls = [
     )!;
   }
 }
+
 Color _pulseColorAnimation() {
   final t = (DateTime.now().millisecondsSinceEpoch / 1000) % 2;
   final phase = (t <= 1 ? t : 2 - t);
@@ -1009,5 +1057,3 @@ String _getBannerTitle(int index) {
   ];
   return titles[index % titles.length];
 }
-
-
