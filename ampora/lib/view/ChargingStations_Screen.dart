@@ -14,6 +14,7 @@ class ChargingStationsScreen extends StatefulWidget {
 class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
   final StationController stationController = StationController();
   String filter = 'all';
+  bool isLoading = true; // Loader state
 
   List<Station> get filteredStations {
     if (filter == 'all') return stationController.filteredStations;
@@ -40,7 +41,7 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
   String getTypeLabel(String type) {
     switch (type) {
       case 'charge':
-        return "Fast Charging";
+        return "Charging";
       case 'solar':
         return "Solar Powered";
       case 'hybrid':
@@ -48,6 +49,18 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
       default:
         return type;
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    fetchStations();
+  }
+
+  Future<void> fetchStations() async {
+    setState(() => isLoading = true);
+    await stationController.loadStationsFromFirebase(onlyApproved: true);
+    setState(() => isLoading = false);
   }
 
   @override
@@ -104,7 +117,6 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     filterButton("All", "all"),
-
                     filterButton("Solar", "solar"),
                     filterButton("Hybrid", "Hybrid"),
                   ],
@@ -112,79 +124,64 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Stations List
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filteredStations.length,
-                itemBuilder: (context, index) {
-                  final s = filteredStations[index];
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) =>
-                                  ChargingStationDetailsScreen(station: s),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[900],
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.purple.withOpacity(0.2),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.purple.withOpacity(0.2),
-                            blurRadius: 10,
+              // Stations List or Loader
+              isLoading
+                  ? const Center(
+                    child: CircularProgressIndicator(
+                      color: Colors.purpleAccent,
+                    ),
+                  )
+                  : filteredStations.isEmpty
+                  ? Center(
+                    child: Text(
+                      "No stations found.",
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  )
+                  : ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: filteredStations.length,
+                    itemBuilder: (context, index) {
+                      final s = filteredStations[index];
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder:
+                                  (context) =>
+                                      ChargingStationDetailsScreen(station: s),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.grey[900],
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.purple.withOpacity(0.2),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.purple.withOpacity(0.2),
+                                blurRadius: 10,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          // Header
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
                             children: [
+                              // Header
                               Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: getTypeColor(
-                                        s.type,
-                                      ).withOpacity(0.2),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(
-                                      Icons.electric_bolt,
-                                      color: getTypeColor(s.type),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  Row(
                                     children: [
-                                      Text(
-                                        s.name,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
+                                        padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
                                           color: getTypeColor(
                                             s.type,
@@ -193,68 +190,95 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                             12,
                                           ),
                                         ),
-                                        child: Text(
-                                          getTypeLabel(s.type),
-                                          style: TextStyle(
-                                            color: getTypeColor(s.type),
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
+                                        child: Icon(
+                                          Icons.electric_bolt,
+                                          color: getTypeColor(s.type),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s.name,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
+                                          const SizedBox(height: 4),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: getTypeColor(
+                                                s.type,
+                                              ).withOpacity(0.2),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Text(
+                                              getTypeLabel(s.type),
+                                              style: TextStyle(
+                                                color: getTypeColor(s.type),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        s.isOpenNow ? "Open Now" : "Closed",
+                                        style: TextStyle(
+                                          color:
+                                              s.isOpenNow
+                                                  ? Colors.greenAccent
+                                                  : Colors.redAccent,
+                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ],
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
+                              const SizedBox(height: 16),
+
+                              // Price & Address
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    "${s.position.latitude.toStringAsFixed(2)}, ${s.position.longitude.toStringAsFixed(2)}",
+                                    s.price,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  // Text(
-                                  //   "${s.available}",
-                                  //   style: const TextStyle(
-                                  //     color: Colors.grey,
-                                  //     fontSize: 12,
-                                  //   ),
-                                  // ),
+                                  Text(
+                                    s.address,
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-
-                          // Price & Address
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                s.price,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                s.address,
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+                        ),
+                      );
+                    },
+                  ),
             ],
           ),
         ),

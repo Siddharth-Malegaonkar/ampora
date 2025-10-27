@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:developer';
 
+import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BatterySwap_Screen.dart';
+import 'package:ampora/view/BookingConfirmation_Screen.dart';
 import 'package:ampora/view/ChargingStations_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -36,22 +40,40 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final PageController _pageController = PageController();
 
   double _currentBannerIndex = 0;
-  final List<Map<String, String>> upcomingBookings = [
-    {
-      'station': 'EV Pulse Point',
-      'time': '2:30 PM Today',
-      'status': 'confirmed',
-      'type': 'Fast Charge',
-    },
-    {
-      'station': 'Solar Hub Station',
-      'time': 'Tomorrow 10:00 AM',
-      'status': 'pending',
-      'type': 'Battery Swap',
-    },
-  ];
+  String uid = "";
+  Stream<QuerySnapshot>? _bookingsStream;
 
-  double _currentBannerPosition = 0.0;
+  // void _initBookingsStream() async {
+  //   final prefs = await SharedPreferences.getInstance();
+  //   final userId = prefs.getString('user_id'); // ensure this exists
+  //   if (userId != null) {
+  //     setState(() {
+  //       _bookingsStream =
+  //           FirebaseFirestore.instance
+  //               .collection('bookings')
+  //               .where('userId', isEqualTo: userId)
+  //               .orderBy('time', descending: true)
+  //               .snapshots();
+  //     });
+  //   }
+  // }
+
+  // final List<Map<String, String>> upcomingBookings = [
+  //   {
+  //     'station': 'EV Pulse Point',
+  //     'time': '2:30 PM Today',
+  //     'status': 'confirmed',
+  //     'type': 'Fast Charge',
+  //   },
+  //   {
+  //     'station': 'Solar Hub Station',
+  //     'time': 'Tomorrow 10:00 AM',
+  //     'status': 'pending',
+  //     'type': 'Battery Swap',
+  //   },
+  // ];
+
+  //double _currentBannerPosition = 0.0;
 
   List<String> bannerImages = [
     "assets/images/be6.jpg",
@@ -62,12 +84,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   ];
 
   List<String> bannerUrls = [
-    "https://www.mahindraelectricsuv.com/esuv/be-6/MBE6.html/",
+    "https://www.mahindraelectricsuv.com/esuv/be-6/MBE6.html",
     "https://www.atherenergy.com/",
     "https://www.lotuscars.com/en-IN/eletre/",
     "https://www.olaelectric.com/",
     "https://www.chetak.com/",
   ];
+  UserController userController = UserController();
+  // User data variables
+  int coins = 0;
 
   @override
   void initState() {
@@ -125,6 +150,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     // Start animation
     _headerController.forward();
+
+    getData();
+    //_initBookingsStream();
+  }
+
+  getData() async {
+    await userController.getSharedPrefData();
+    setState(() {
+      coins = userController.coins;
+      uid = userController.uid;
+    });
   }
 
   @override
@@ -143,6 +179,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _firstName = prefs.getString('first_name') ?? 'User';
+    });
+    FirebaseFirestore.instance.collection('bookings').get().then((snap) {
+      for (var doc in snap.docs) {
+        log("📄 Booking: ${doc.data()}");
+      }
     });
   }
 
@@ -222,13 +263,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             child: InkWell(
                               onTap: () async {
                                 final Uri url = Uri.parse(bannerUrls[index]);
-                                if (await canLaunchUrl(url)) {
+                                try {
                                   await launchUrl(
                                     url,
                                     mode: LaunchMode.externalApplication,
                                   );
+                                } catch (e) {
+                                  debugPrint('Could not launch $url: $e');
                                 }
                               },
+
                               borderRadius: BorderRadius.circular(20),
                               child: Container(
                                 clipBehavior: Clip.antiAlias,
@@ -237,24 +281,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   color:
                                       Colors
                                           .grey[900], // Dark background for better contrast
-                                  boxShadow: [
-                                    // Main dark drop shadow for depth
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.6),
-                                      offset: const Offset(0, 10),
-                                      blurRadius: 25,
-                                      spreadRadius: 2,
-                                    ),
-                                    // Subtle purple glow to match AMPORA style
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF9B5DE5,
-                                      ).withOpacity(0.3),
-                                      offset: const Offset(0, 0),
-                                      blurRadius: 25,
-                                      spreadRadius: -5,
-                                    ),
-                                  ],
+                                  // boxShadow: [
+                                  //   // Main dark drop shadow for depth
+                                  //   BoxShadow(
+                                  //     color: Colors.black.withOpacity(0.6),
+                                  //     offset: const Offset(0, 10),
+                                  //     blurRadius: 25,
+                                  //     spreadRadius: 2,
+                                  //   ),
+                                  //   // Subtle purple glow to match AMPORA style
+                                  //   BoxShadow(
+                                  //     color: const Color(
+                                  //       0xFF9B5DE5,
+                                  //     ).withOpacity(0.3),
+                                  //     offset: const Offset(0, 0),
+                                  //     blurRadius: 25,
+                                  //     spreadRadius: -5,
+                                  //   ),
+                                  // ],
                                 ),
                                 child: Stack(
                                   fit: StackFit.expand,
@@ -386,10 +430,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   );
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 22,
-                                    vertical: 18,
-                                  ),
+                                  padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
                                     gradient: const LinearGradient(
                                       colors: [
@@ -416,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                         child: Stack(
                                           clipBehavior: Clip.none,
                                           children: [
-                                            // Charging fill (stays fixed)
+                                            // Charging fill
                                             Positioned(
                                               bottom: 8.4, // animation position
                                               left: 5,
@@ -426,10 +467,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                                   duration: const Duration(
                                                     milliseconds: 900,
                                                   ),
-                                                  width:
-                                                      _isCharging
-                                                          ? 24
-                                                          : 2, // left → right fill
+                                                  width: _isCharging ? 24 : 2,
                                                   height: 12,
                                                   decoration: BoxDecoration(
                                                     gradient:
@@ -470,7 +508,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                       ),
                                       const SizedBox(height: 6),
                                       const Text(
-                                        'Book Charging',
+                                        'Charging',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 12,
@@ -499,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   decoration: BoxDecoration(
                                     gradient: const LinearGradient(
                                       colors: [
-                                        Color(0xFF00E5FF),
+                                        Color(0xFF00FFAA),
                                         Color(0xFF00B8D4),
                                       ],
                                     ),
@@ -627,107 +665,205 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                       ],
                     ),
-                    Column(
-                      children:
-                          upcomingBookings.map((booking) {
-                            return Container(
-                              margin: EdgeInsets.only(bottom: 12),
-                              padding: EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Color(0xFF1A1A1F),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Color(0xFF9B5DE5).withOpacity(0.2),
-                                ),
+
+                    StreamBuilder<QuerySnapshot>(
+                      stream:
+                          FirebaseFirestore.instance
+                              .collection('bookings')
+                              .where('userId', isEqualTo: userController.uid)
+                              .orderBy('createdAt', descending: true)
+                              .snapshots(),
+                      builder: (context, snapshot) {
+                        // Handle errors first
+                        if (snapshot.hasError) {
+                          log("❌ StreamBuilder Error: ${snapshot.error}");
+                          return Container(
+                            padding: EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Color(0xFF1A1A1F),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              'Error loading bookings',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          );
+                        }
+
+                        // Only show loading on initial load (not on updates)
+                        if (snapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !snapshot.hasData) {
+                          return Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF9B5DE5),
                               ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        booking['station']!,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                        ),
+                            ),
+                          );
+                        }
+
+                        // Show "no bookings" message
+                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          return Container(
+                            padding: EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: Color(0xFF1A1A1F),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: Color(0xFF9B5DE5).withOpacity(0.2),
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  LucideIcons.calendar,
+                                  color: Color(0xFF9B5DE5),
+                                  size: 48,
+                                ),
+                                SizedBox(height: 12),
+                                Text(
+                                  'No bookings yet.',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Book a charging station to see it here',
+                                  style: TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        final bookings = snapshot.data!.docs;
+
+                        return Column(
+                          children:
+                              bookings.map((doc) {
+                                final booking =
+                                    doc.data() as Map<String, dynamic>;
+
+                                // Safely extract values with null checks and type conversion
+                                final station =
+                                    booking['stationName']?.toString() ??
+                                    'Unknown Station';
+                                final time =
+                                    booking['timeSlot']?.toString() ??
+                                    'No time specified';
+                                final status =
+                                    booking['status']
+                                        ?.toString()
+                                        .toLowerCase() ??
+                                    'pending';
+
+                                return GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder:
+                                            (_) => BookingConfirmationScreen(
+                                              bookingId: doc.id,
+                                              coinsEarned: coins,
+                                            ),
                                       ),
-                                      SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            LucideIcons.clock,
-                                            size: 16,
-                                            color: Color(0xFFC4C4C4),
+                                    );
+                                  },
+                                  child: Container(
+                                    margin: EdgeInsets.only(bottom: 12),
+                                    padding: EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: Color(0xFF1A1A1F),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: Color(
+                                          0xFF9B5DE5,
+                                        ).withOpacity(0.2),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                station,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              SizedBox(height: 4),
+                                              Text(
+                                                time,
+                                                style: TextStyle(
+                                                  color: Color(0xFFC4C4C4),
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          SizedBox(width: 4),
-                                          Text(
-                                            booking['time']!,
-                                            style: TextStyle(
-                                              color: Color(0xFFC4C4C4),
-                                              fontSize: 12,
+                                        ),
+                                        SizedBox(width: 12),
+                                        Container(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                status == 'confirmed'
+                                                    ? Colors.green.withOpacity(
+                                                      0.2,
+                                                    )
+                                                    : status == 'cancelled'
+                                                    ? Colors.red.withOpacity(
+                                                      0.2,
+                                                    )
+                                                    : Colors.orange.withOpacity(
+                                                      0.2,
+                                                    ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                      SizedBox(height: 4),
-                                      Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Color(
-                                            0xFF9B5DE5,
-                                          ).withOpacity(0.2),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                          child: Text(
+                                            status.toUpperCase(),
+                                            style: TextStyle(
+                                              color:
+                                                  status == 'confirmed'
+                                                      ? Colors.green
+                                                      : status == 'cancelled'
+                                                      ? Colors.red
+                                                      : Colors.orange,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         ),
-                                        child: Text(
-                                          booking['type']!,
-                                          style: TextStyle(
-                                            color: Color(0xFF9B5DE5),
-                                            fontSize: 10,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          booking['status'] == 'confirmed'
-                                              ? Color(
-                                                0xFF4ADE80,
-                                              ).withOpacity(0.2)
-                                              : Color(
-                                                0xFF00E5FF,
-                                              ).withOpacity(0.2),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      booking['status']!,
-                                      style: TextStyle(
-                                        color:
-                                            booking['status'] == 'confirmed'
-                                                ? Color(0xFF4ADE80)
-                                                : Color(0xFF00E5FF),
-                                        fontSize: 10,
-                                      ),
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
+                                );
+                              }).toList(),
+                        );
+                      },
                     ),
 
                     // Your Bookings
@@ -764,7 +900,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   ),
                                   SizedBox(height: 4),
                                   Text(
-                                    '1,250',
+                                    coins.toString(),
                                     style: TextStyle(
                                       fontSize: 32,
                                       fontWeight: FontWeight.w600,

@@ -1,8 +1,11 @@
+import 'dart:developer';
+
 import 'package:ampora/modal/StationModal.dart';
 import 'package:ampora/provider/MapStation_Provider.dart';
 import 'package:ampora/view/Booking_Screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ChargingStationDetailsScreen extends StatelessWidget {
   final Station station;
@@ -78,6 +81,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Station Image Box
+              // Station Image Box with Firebase Image
               Container(
                 height: 200,
                 decoration: BoxDecoration(
@@ -90,19 +94,38 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                 ),
                 child: Center(
                   child:
-                      station.type == 'solar'
-                          ? Icon(
-                            Icons.wb_sunny,
-                            size: 80,
-                            color: Colors.greenAccent,
+                      station.stationImage != null &&
+                              station.stationImage!.isNotEmpty
+                          ? ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: Image.network(
+                              station.stationImage!,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              errorBuilder: (context, error, stackTrace) {
+                                // Show default icon if image fails to load
+                                return Icon(
+                                  station.type.toLowerCase() == 'solar'
+                                      ? Icons.wb_sunny_outlined
+                                      : Icons.ev_station_outlined,
+                                  size: 80,
+                                  color: Colors.purpleAccent.withOpacity(0.6),
+                                );
+                              },
+                            ),
                           )
                           : Icon(
-                            Icons.flash_on,
+                            // Default icon if no image URL
+                            station.type.toLowerCase() == 'solar'
+                                ? Icons.wb_sunny_outlined
+                                : Icons.ev_station_outlined,
                             size: 80,
-                            color: Colors.purpleAccent,
+                            color: Colors.purpleAccent.withOpacity(0.6),
                           ),
                 ),
               ),
+
               const SizedBox(height: 16),
 
               // Type Badge & Estimated Time
@@ -136,6 +159,22 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 16),
                 ],
+              ),
+              const SizedBox(height: 16),
+
+              Text(
+                "Timing: ${station.formatTime(station.openingTime!)} - ${station.formatTime(station.closingTime!)}",
+                style: const TextStyle(color: Colors.white70),
+              ),
+
+              Text(
+                station.isOpenNow ? "Open Now" : "Closed",
+
+                style: TextStyle(
+                  color:
+                      station.isOpenNow ? Colors.greenAccent : Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -329,6 +368,45 @@ class ChargingStationDetailsScreen extends StatelessWidget {
               ),
               SizedBox(height: 16),
 
+              //--Contact--
+              Text(
+                'Contact',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Colors.greenAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: () => launchDialer(station.phoneNumber),
+                    child: Text(
+                      station.phoneNumber ?? 'N/A',
+                      style: const TextStyle(
+                        color: Colors.purple,
+                        decoration: TextDecoration.underline,
+                        decorationThickness: 2,
+                        decorationColor: Colors.purple,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              SizedBox(height: 16),
+
               // Amenities
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +437,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                           ),
                           SizedBox(width: 4),
                           Text(
-                            '24/7 Available',
+                            '12 Hours Open',
                             style: TextStyle(color: Colors.white),
                           ),
                         ],
@@ -440,18 +518,27 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder:
-                                (context) => BookingScreen(station: station),
-                          ),
-                        );
-                      },
+                      onPressed:
+                          station.isOpenNow
+                              ? () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder:
+                                        (context) =>
+                                            BookingScreen(station: station),
+                                  ),
+                                );
+                              }
+                              : null, // disables the button if station is closed
                       icon: const Icon(Icons.schedule),
                       label: const Text("Book Slot"),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.purpleAccent,
+                        backgroundColor:
+                            station.isOpenNow
+                                ? Colors.purpleAccent
+                                : Colors.purpleAccent.withOpacity(
+                                  0.4,
+                                ), // fainter color
                       ),
                     ),
                   ),
@@ -462,5 +549,16 @@ class ChargingStationDetailsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void launchDialer(String? phoneNumber) async {
+    if (phoneNumber == null || phoneNumber.isEmpty) return;
+
+    final Uri uri = Uri(scheme: 'tel', path: phoneNumber);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      debugPrint("Could not launch dialer for $phoneNumber");
+    }
   }
 }

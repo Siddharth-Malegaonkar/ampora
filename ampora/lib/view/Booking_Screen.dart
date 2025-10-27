@@ -1,6 +1,9 @@
 import 'package:ampora/controller/Station_Controller.dart';
+import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/modal/StationModal.dart';
 import 'package:ampora/provider/MapStation_Provider.dart';
+import 'package:ampora/view/BookingConfirmation_Screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
@@ -32,6 +35,25 @@ class _BookingScreenState extends State<BookingScreen> {
   String duration = "--";
   StationController stationController = StationController();
 
+  String selectedChargingType = "AC Slow (Level 1/2)";
+  String selectedConnector = "Type 2 (Mennekes)";
+
+  final List<String> dates = ["Today", "Tomorrow", "Oct 08", "Oct 09"];
+  final List<Map<String, dynamic>> timeSlots = [
+    {"time": "09:00 AM", "available": true},
+    {"time": "10:00 AM", "available": true},
+    {"time": "11:00 AM", "available": false},
+    {"time": "12:00 PM", "available": true},
+    {"time": "01:00 PM", "available": true},
+    {"time": "02:00 PM", "available": true},
+    {"time": "03:00 PM", "available": false},
+    {"time": "04:00 PM", "available": true},
+    {"time": "05:00 PM", "available": true},
+    {"time": "06:00 PM", "available": true},
+    {"time": "07:00 PM", "available": false},
+    {"time": "08:00 PM", "available": true},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -54,42 +76,258 @@ class _BookingScreenState extends State<BookingScreen> {
     });
   }
 
-  String selectedChargingType = "AC Slow (Level 1/2)";
+  void handleConfirmBooking() async {
+    // Validate slot selection for instant booking
+    if (widget.isInstantBooking && selectedSlot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Please select a time slot"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
-  String selectedConnector = "Type 2 (Mennekes)";
+    // Show payment confirmation dialog
+    bool? confirmPayment = await showDialog<bool>(
+      context: context,
+      builder: (context) => _buildPaymentConfirmationDialog(),
+    );
 
-  final List<String> dates = ["Today", "Tomorrow", "Oct 08", "Oct 09"];
-  final List<Map<String, dynamic>> timeSlots = [
-    {"time": "09:00 AM", "available": true},
-    {"time": "10:00 AM", "available": true},
-    {"time": "11:00 AM", "available": false},
-    {"time": "12:00 PM", "available": true},
-    {"time": "01:00 PM", "available": true},
-    {"time": "02:00 PM", "available": true},
-    {"time": "03:00 PM", "available": false},
-    {"time": "04:00 PM", "available": true},
-    {"time": "05:00 PM", "available": true},
-    {"time": "06:00 PM", "available": true},
-    {"time": "07:00 PM", "available": false},
-    {"time": "08:00 PM", "available": true},
-  ];
+    if (confirmPayment != true) return;
 
-  void handleConfirmBooking() {
-    setState(() => showConfirmation = true);
-    Future.delayed(Duration(seconds: 3), () {
-      Navigator.popUntil(context, (route) => route.isFirst); // back to home
-    });
+    // Show loading
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => Center(
+            child: CircularProgressIndicator(color: Color(0xFF9B5DE5)),
+          ),
+    );
 
-    // // Here you can send booking data to admin or backend
-    // Map<String, dynamic> bookingData = {
-    //   "stationName": widget.station.name,
-    //   "stationAddress": widget.station.address,
-    //   "date": selectedDate,
-    //   "slot": selectedSlot,
-    //   "estimatedCharge": estimatedCharge,
-    //   "paymentMethod": paymentMethod,
-    //   "totalAmount": calculateTotal(),
-    // };
+    try {
+      // Get user data from SharedPreferences
+      UserController userController = UserController();
+      await userController.getSharedPrefData();
+
+      final bookingId = DateTime.now().millisecondsSinceEpoch.toString();
+      final finalTotal = calculateTotal();
+
+      // Bonus coins: 5% of total
+      final coinsEarned = (finalTotal * 0.05).floor();
+
+      // Deduct from wallet if selected
+      int walletDeducted = 0;
+      if (paymentMethod == "wallet") {
+        walletDeducted = finalTotal;
+        if (userController.coins < walletDeducted) {
+          // Not enough balance
+          Navigator.pop(context); // close loading
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Insufficient wallet balance!"),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+      }
+
+      // Prepare booking data
+      Map<String, dynamic> bookingData = {
+        'bookingId': bookingId,
+        'userId': userController.uid,
+        'userName': '${userController.firstName} ${userController.lastName}',
+        'userEmail': userController.email,
+        'stationName': widget.station.name,
+        'stationAddress': widget.station.address,
+        'date': selectedDate,
+        'timeSlot': selectedSlot ?? 'Instant',
+        'chargingType': selectedChargingType,
+        'connector': selectedConnector,
+        'estimatedCharge': estimatedCharge,
+        'paymentMethod': paymentMethod,
+        'totalAmount': finalTotal,
+        'coinsEarned': coinsEarned,
+        'walletDeducted': walletDeducted,
+        'status': "pending",
+        'bookingType': widget.isInstantBooking ? 'scheduled' : 'instant',
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+      // Save booking to Firestore
+      await FirebaseFirestore.instance
+          .collection('bookings')
+          .doc(bookingId)
+          .set(bookingData);
+
+      // Update user's sessions and coins
+      Map<String, dynamic> updateData = {
+        'sessions': FieldValue.increment(1),
+        'coins': FieldValue.increment(coinsEarned - walletDeducted),
+      };
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userController.uid)
+          .update(updateData);
+
+      // Update local SharedPreferences
+      await userController.setSharedPrefData({
+        'uid': userController.uid,
+        'first_name': userController.firstName,
+        'last_name': userController.lastName,
+        'email': userController.email,
+        'role': userController.role,
+        'loginFlag': true,
+        'sessions': userController.sessions + 1,
+        'swaps': userController.swaps,
+        'coins': userController.coins + coinsEarned - walletDeducted,
+      });
+
+      // Close loading dialog
+      Navigator.pop(context);
+
+      // Navigate to booking confirmation screen
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder:
+              (context) => BookingConfirmationScreen(
+                coinsEarned: coinsEarned,
+                bookingId: bookingId,
+              ),
+        ),
+      );
+    } catch (e) {
+      // Close loading dialog
+      Navigator.pop(context);
+
+      // Show error
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Booking failed: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Payment Confirmation Dialog
+  Widget _buildPaymentConfirmationDialog() {
+    final finalTotal = calculateTotal();
+    final coinsEarned = (finalTotal * 0.05).floor(); // bonus coins 5%
+    final walletBalance = 2450; // replace with actual from userController
+    final walletDeduction =
+        paymentMethod == "wallet"
+            ? (finalTotal <= walletBalance ? finalTotal : walletBalance)
+            : 0;
+    final amountToPay = paymentMethod == "wallet" ? 0 : finalTotal;
+
+    return AlertDialog(
+      backgroundColor: Color(0xFF1A1A1F),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          Icon(Icons.payment, color: Color(0xFF9B5DE5)),
+          SizedBox(width: 10),
+          Text("Confirm Payment", style: TextStyle(color: Colors.white)),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Booking Summary:", style: TextStyle(color: Colors.white70)),
+          SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Total Amount:", style: TextStyle(color: Colors.white70)),
+              Text(
+                "₹$finalTotal",
+                style: TextStyle(
+                  color: Color(0xFF9B5DE5),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          if (walletDeduction > 0) ...[
+            SizedBox(height: 5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Wallet Deduction:",
+                  style: TextStyle(color: Colors.white70),
+                ),
+                Text(
+                  "-₹$walletDeduction",
+                  style: TextStyle(
+                    color: Colors.amber,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          SizedBox(height: 5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Amount to Pay:", style: TextStyle(color: Colors.white70)),
+              Text(
+                "₹$amountToPay",
+                style: TextStyle(
+                  color: Color(0xFF9B5DE5),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 10),
+          Divider(color: Colors.white24),
+          SizedBox(height: 10),
+          Container(
+            padding: EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Color(0xFF9B5DE5).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Color(0xFF9B5DE5).withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.stars, color: Colors.amber, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  "You'll earn $coinsEarned bonus coins!",
+                  style: TextStyle(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text("Cancel", style: TextStyle(color: Colors.white70)),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Color(0xFF9B5DE5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text("Confirm & Pay", style: TextStyle(color: Colors.white)),
+        ),
+      ],
+    );
   }
 
   int calculateTotal() {
@@ -106,7 +344,6 @@ class _BookingScreenState extends State<BookingScreen> {
     final station = widget.station;
     final finalTotal = calculateTotal();
     final coinsEarned = (finalTotal * 0.1).floor();
-    final instantBooking = widget.isInstantBooking;
 
     return Scaffold(
       backgroundColor: Color(0xFF0C0C0E),
@@ -141,7 +378,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Book Charging ",
+                      "Book Charging",
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -183,7 +420,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "${station.name}",
+                            station.name,
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
@@ -192,12 +429,12 @@ class _BookingScreenState extends State<BookingScreen> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            "${station.address}",
+                            station.address,
                             style: TextStyle(color: Colors.white70),
                           ),
                           SizedBox(height: 4),
                           Text(
-                            "Distance: ${distance} • Price: ${station.price}",
+                            "Distance: $distance • Price: ${station.price}",
                             style: TextStyle(color: Colors.white70),
                           ),
                         ],
@@ -255,7 +492,7 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 16),
 
-              //Connector
+              // Connector
               Text(
                 "Select Connector",
                 style: TextStyle(
@@ -437,7 +674,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     const SizedBox(height: 10),
                     summaryRow("Station", station.name),
                     summaryRow("Date", selectedDate),
-                    summaryRow("charging Type", selectedChargingType),
+                    summaryRow("Charging Type", selectedChargingType),
                     summaryRow("Connector", selectedConnector),
                     summaryRow("Time Slot", selectedSlot ?? "--"),
                     summaryRow("Charge", "$estimatedCharge kWh"),
@@ -456,17 +693,19 @@ class _BookingScreenState extends State<BookingScreen> {
                       (!widget.isInstantBooking || selectedSlot != null)
                           ? handleConfirmBooking
                           : null,
-
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Color(0xFF9B5DE5),
                     padding: EdgeInsets.all(16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: Text(
                     "Confirm Booking - ₹$finalTotal",
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -585,7 +824,6 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  // ---------------- Payment Option Widget ----------------
   Widget paymentOption(
     String title,
     String subtitle,
@@ -655,7 +893,6 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  // ---------------- Booking Summary Row ----------------
   Widget summaryRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

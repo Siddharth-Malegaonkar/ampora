@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:ampora/view/Login_Screen.dart';
+import 'package:ampora/controller/user_controller.dart'; // Import your controller
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'Home_Screen.dart';
 
 class SignUpPage extends StatefulWidget {
@@ -18,18 +18,10 @@ class SignUpPage extends StatefulWidget {
 class _SignUpPageState extends State<SignUpPage> {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final UserController _userController = UserController(); // Add controller
   final _formKey = GlobalKey<FormState>();
 
-  Future<void> _saveUserLocally(
-    String email,
-    String password,
-    String firstName,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('email', email);
-    await prefs.setString('password', password);
-    await prefs.setString('first_name', firstName);
-  }
+  bool _isUploading = false;
 
   // Controllers
   final TextEditingController firstNameController = TextEditingController();
@@ -72,8 +64,9 @@ class _SignUpPageState extends State<SignUpPage> {
                   final picked = await ImagePicker().pickImage(
                     source: ImageSource.camera,
                   );
-                  if (picked != null)
+                  if (picked != null) {
                     setState(() => _profileImage = File(picked.path));
+                  }
                 },
               ),
               ListTile(
@@ -87,8 +80,9 @@ class _SignUpPageState extends State<SignUpPage> {
                   final picked = await ImagePicker().pickImage(
                     source: ImageSource.gallery,
                   );
-                  if (picked != null)
+                  if (picked != null) {
                     setState(() => _profileImage = File(picked.path));
+                  }
                 },
               ),
             ],
@@ -96,7 +90,7 @@ class _SignUpPageState extends State<SignUpPage> {
     );
   }
 
-  Future<void> _signUpUser() async {
+  Future<void> _signUpUser({String role = "normal"}) async {
     if (!_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -120,8 +114,11 @@ class _SignUpPageState extends State<SignUpPage> {
       return;
     }
 
+    // Show loading indicator
+    setState(() => _isUploading = true);
+
     try {
-      // Attempt to create a new user
+      // 1. Create user in Firebase Auth
       UserCredential userCredential = await _firebaseAuth
           .createUserWithEmailAndPassword(email: email, password: password);
 
@@ -133,72 +130,66 @@ class _SignUpPageState extends State<SignUpPage> {
 
       String uid = userCredential.user!.uid;
 
-      // Save to Firestore
+      // 2. Upload profile image if exists using UserController
+      String? profileImageUrl;
+      if (_profileImage != null) {
+        profileImageUrl = await _userController.uploadProfileImage(
+          uid: uid,
+          selectedFile: _profileImage!,
+        );
+      }
+
+      // 3. Save additional info to Firestore
       await _firestore.collection("users").doc(uid).set({
         "first_name": firstNameController.text.trim(),
         "last_name": lastNameController.text.trim(),
         "phone": phoneController.text.trim(),
         "dob": dobController.text.trim(),
         "email": email,
+        "role": role,
+        "profile_image_url": profileImageUrl ?? "",
+        "sessions": 0,
+        "swaps": 0,
+        "coins": 0,
         "created_at": FieldValue.serverTimestamp(),
       });
 
-      await _saveUserLocally(email, password, firstNameController.text.trim());
+      // 4. Save to SharedPreferences using UserController
+      await _userController.setSharedPrefData({
+        'email': email,
+        'password': password,
+        'uid': uid,
+        'first_name': firstNameController.text.trim(),
+        'last_name': lastNameController.text.trim(),
+        'role': role,
+        'profile_image_url': profileImageUrl ?? "",
+        'loginFlag': false, // Not logged in yet, just signed up
+        'sessions': 0,
+        'swaps': 0,
+        'coins': 0,
+      });
+
+      setState(() => _isUploading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Account created successfully!")),
       );
 
+      // Navigate to login
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginPage()),
       );
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        // Email already exists → try to sign in instead
-        try {
-          await _firebaseAuth.signInWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-
-          // if sign in successful, optional: update local prefs / fetch profile
-          await _saveUserLocally(
-            email,
-            password,
-            firstNameController.text.trim(),
-          );
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Signed in successfully.")),
-          );
-
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-          );
-        } on FirebaseAuthException catch (signInError) {
-          // Wrong password or other sign-in issue
-          if (signInError.code == 'wrong-password') {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  "Email already exists — the password is incorrect. Please log in or reset password.",
-                ),
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(signInError.message ?? "Sign-in failed")),
-            );
-          }
-        }
-      } else {
-        // Any other create-user error
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message ?? "Signup failed")));
-      }
+      setState(() => _isUploading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message ?? "Signup failed")));
+    } catch (e) {
+      setState(() => _isUploading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
   }
 
@@ -297,7 +288,6 @@ class _SignUpPageState extends State<SignUpPage> {
               ),
             ),
           ),
-
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(
@@ -424,7 +414,6 @@ class _SignUpPageState extends State<SignUpPage> {
                       focusNode: passwordFocus,
                     ),
                     const SizedBox(height: 10),
-
                     // Terms
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,9 +480,8 @@ class _SignUpPageState extends State<SignUpPage> {
                       ],
                     ),
                     const SizedBox(height: 20),
-
                     GestureDetector(
-                      onTap: _signUpUser,
+                      onTap: _isUploading ? null : _signUpUser,
                       child: Container(
                         width: double.infinity,
                         height: 56,
@@ -502,8 +490,11 @@ class _SignUpPageState extends State<SignUpPage> {
                             left: Radius.circular(23),
                             right: Radius.circular(23),
                           ),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                          gradient: LinearGradient(
+                            colors:
+                                _isUploading
+                                    ? [Colors.grey, Colors.grey]
+                                    : [Color(0xFF9B5DE5), Color(0xFFA259FF)],
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
                           ),
@@ -516,41 +507,41 @@ class _SignUpPageState extends State<SignUpPage> {
                             ),
                           ],
                         ),
-                        child: const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: EdgeInsets.only(left: 20),
-                            child: Text(
-                              "SIGN UP",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                letterSpacing: 0.4,
-                                fontFamily: "Arimo",
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                        child: Center(
+                          child:
+                              _isUploading
+                                  ? const CircularProgressIndicator(
+                                    color: Colors.white,
+                                  )
+                                  : const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(left: 20),
+                                      child: Text(
+                                        "SIGN UP",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          letterSpacing: 0.4,
+                                          fontFamily: "Arimo",
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                         ),
                       ),
                     ),
-                    // small gap
                     const SizedBox(height: 12),
-
-                    // Already have account? Log in
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Text(
                           "Already have an account? ",
-                          style: TextStyle(
-                            color: Colors.white, // white text
-                            fontSize: 10, // small font
-                          ),
+                          style: TextStyle(color: Colors.white, fontSize: 10),
                         ),
                         GestureDetector(
                           onTap: () {
-                            // replace LoginPage() with your actual login page widget if different
                             Navigator.pushReplacement(
                               context,
                               MaterialPageRoute(
@@ -561,9 +552,7 @@ class _SignUpPageState extends State<SignUpPage> {
                           child: const Text(
                             "Log in",
                             style: TextStyle(
-                              color: Color(
-                                0xFF9B5DE5,
-                              ), // same color as Privacy Policy link / signup gradient
+                              color: Color(0xFF9B5DE5),
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),

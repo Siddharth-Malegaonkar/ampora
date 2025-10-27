@@ -1,5 +1,8 @@
 import 'dart:math';
+import 'package:ampora/controller/User_Controller.dart';
+import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:ampora/view/Login_Screen.dart';
+import 'package:ampora/view/home_screen.dart';
 import 'package:flutter/material.dart';
 
 class AmporaSplashScreen extends StatefulWidget {
@@ -72,9 +75,21 @@ class _AmporaSplashScreenState extends State<AmporaSplashScreen>
 
     // Navigate to HomeScreen
     if (mounted) {
-      await Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => LoginPage()));
+      UserController userController = UserController();
+      await userController.getSharedPrefData();
+      if (userController.isUserLoggedIn) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) {
+              return BottomnavigationScreen();
+            },
+          ),
+        );
+      } else {
+        await Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => LoginPage()));
+      }
     }
   }
 

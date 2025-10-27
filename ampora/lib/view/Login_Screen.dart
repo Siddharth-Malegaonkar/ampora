@@ -1,12 +1,22 @@
+import 'dart:developer';
+
+import 'package:ampora/controller/Station_Controller.dart';
+import 'package:ampora/controller/User_Controller.dart';
+import 'package:ampora/modal/StationModal.dart';
+import 'package:ampora/view/AddStation_Screen.dart';
 import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:ampora/view/Signup_Screen.dart';
+import 'package:ampora/view/StationAdmin_Screen.dart';
+import 'package:ampora/view/SuperAdmin_Screen.dart';
 import 'package:ampora/view/custom_snackbar.dart';
 import 'package:ampora/view/home_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'dart:ui';
-// Import your SignUpPage here
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -18,9 +28,10 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   TextEditingController emailController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
+  UserController userController = UserController();
 
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
-  
+
   bool obscurePassword = true;
   bool rememberMe = false;
 
@@ -270,7 +281,7 @@ class _LoginPageState extends State<LoginPage> {
                           size: 20,
                         ),
                         suffixIcon: IconButton(
-                          icon: Icon( 
+                          icon: Icon(
                             obscurePassword
                                 ? Icons.visibility_off
                                 : Icons.visibility,
@@ -351,6 +362,7 @@ class _LoginPageState extends State<LoginPage> {
                 //Sign In Button
                 GestureDetector(
                   onTap: () async {
+<<<<<<< HEAD
                     if (emailController.text.trim().isNotEmpty &&
                         passwordController.text.trim().isNotEmpty) {
                       try {
@@ -376,6 +388,278 @@ class _LoginPageState extends State<LoginPage> {
                     }
                   },
 
+=======
+                    if (emailController.text.trim().isEmpty ||
+                        passwordController.text.trim().isEmpty) {
+                      CustomSnackbar().showCustomSnackbar(
+                        context,
+                        "Enter Valid Data.",
+                        bgColor: Colors.red,
+                      );
+                      return;
+                    }
+
+                    try {
+                      final email = emailController.text.trim();
+                      final password = passwordController.text.trim();
+
+                      UserCredential userCredential = await _firebaseAuth
+                          .signInWithEmailAndPassword(
+                            email: email,
+                            password: password,
+                          );
+
+                      const superAdminEmail = "superadmin@gmail.com";
+
+                      if (email == superAdminEmail) {
+                        // Save super admin data
+                        await userController.setSharedPrefData({
+                          'uid': userCredential.user!.uid,
+                          'email': email,
+                          'role': 'superAdmin',
+                          'loginFlag': true,
+                          'first_name': 'Super',
+                          'last_name': 'Admin',
+                          'sessions': 0,
+                          'swaps': 0,
+                          'coins': 0,
+                        });
+
+                        CustomSnackbar().showCustomSnackbar(
+                          context,
+                          "Login Successful",
+                          bgColor: Colors.green,
+                        );
+
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => SuperAdminStationScreen(),
+                          ),
+                        );
+                      } else {
+                        // Fetch user data from Firestore
+                        DocumentSnapshot userDoc =
+                            await FirebaseFirestore.instance
+                                .collection('users')
+                                .doc(userCredential.user!.uid)
+                                .get();
+
+                        Map<String, dynamic>? data =
+                            userDoc.data() as Map<String, dynamic>?;
+
+                        String role = data?['role']?.toString() ?? 'normal';
+                        String firstName =
+                            data?['first_name']?.toString() ?? '';
+                        String lastName = data?['last_name']?.toString() ?? '';
+                        String userEmail =
+                            data?['email']?.toString().toLowerCase() ?? email;
+                        int sessions = data?['sessions'] ?? 0;
+                        int swaps = data?['swaps'] ?? 0;
+                        int coins = data?['coins'] ?? 0;
+
+                        // Save complete user data
+                        await userController.setSharedPrefData({
+                          'uid': userCredential.user!.uid,
+                          'first_name': firstName,
+                          'last_name': lastName,
+                          'email': userEmail,
+                          'role': role,
+                          'loginFlag': true,
+                          'sessions': sessions,
+                          'swaps': swaps,
+                          'coins': coins,
+                        });
+
+                        CustomSnackbar().showCustomSnackbar(
+                          context,
+                          "Login Successful",
+                          bgColor: Colors.green,
+                        );
+
+                        if (role == 'stationAdmin') {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => StationAdminScreen(),
+                            ),
+                          );
+                        } else {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => BottomnavigationScreen(),
+                            ),
+                          );
+                        }
+                      }
+                    } on FirebaseAuthException catch (e) {
+                      CustomSnackbar().showCustomSnackbar(
+                        context,
+                        e.message ?? "Login Failed",
+                        bgColor: Colors.red,
+                      );
+                    } catch (e) {
+                      print("Error: $e");
+                      CustomSnackbar().showCustomSnackbar(
+                        context,
+                        "An error occurred during login",
+                        bgColor: Colors.red,
+                      );
+                    }
+                  },
+                  // onTap: () async {
+                  //   if (emailController.text.trim().isEmpty ||
+                  //       passwordController.text.trim().isEmpty) {
+                  //     CustomSnackbar().showCustomSnackbar(
+                  //       context,
+                  //       "Enter Valid Data.",
+                  //       bgColor: Colors.red,
+                  //     );
+                  //     return;
+                  //   }
+
+                  //   try {
+                  //     final email = emailController.text.trim();
+                  //     final password = passwordController.text.trim();
+
+                  //     UserCredential userCredential = await _firebaseAuth
+                  //         .signInWithEmailAndPassword(
+                  //           email: email,
+                  //           password: password,
+                  //         );
+                  //     DocumentSnapshot userDoc =
+                  //         await FirebaseFirestore.instance
+                  //             .collection('users')
+                  //             .doc(userCredential.user!.uid)
+                  //             .get();
+
+                  //     // Prepare data to save locally
+                  //     Map<String, dynamic> userData = {
+                  //       'uid': userCredential.user!.uid,
+                  //       'first_name': userDoc['first_name'] ?? '',
+                  //       'last_name': userDoc['last_name'] ?? '',
+                  //       'email': userDoc['email'] ?? email,
+                  //       'role': userDoc['role'] ?? 'normal',
+                  //       'loginFlag': true,
+                  //     };
+
+                  //     // Save in SharedPreferences
+                  //     await userController.setSharedPrefData(userData);
+
+                  //     // Show success snackbar
+                  //     CustomSnackbar().showCustomSnackbar(
+                  //       context,
+                  //       "Login Successful",
+                  //       bgColor: Colors.green,
+                  //     );
+
+                  //     // Save login details in shared preferences
+                  //     userController.setSharedPrefData({
+                  //       'email': email,
+                  //       'password': password,
+                  //       'loginFlag': true,
+                  //     });
+
+                  //     const superAdminEmail = "superadmin@gmail.com";
+
+                  //     if (email == superAdminEmail) {
+                  //       // Navigate to superadmin screen
+                  //       Navigator.of(context).pushReplacement(
+                  //         MaterialPageRoute(
+                  //           builder: (_) => SuperAdminStationScreen(),
+                  //         ),
+                  //       );
+                  //     } else {
+                  //       // Fetch role from Firestore
+                  //       DocumentSnapshot userDoc =
+                  //           await FirebaseFirestore.instance
+                  //               .collection('users')
+                  //               .doc(userCredential.user!.uid)
+                  //               .get();
+
+                  //       String role = userDoc['role'] ?? 'normal';
+
+                  //       if (role == 'stationAdmin') {
+                  //         Navigator.of(context).pushReplacement(
+                  //           MaterialPageRoute(
+                  //             builder: (_) => StationAdminScreen(),
+                  //           ),
+                  //         );
+                  //       } else {
+                  //         Navigator.of(context).pushReplacement(
+                  //           MaterialPageRoute(
+                  //             builder: (_) => BottomnavigationScreen(),
+                  //           ),
+                  //         );
+                  //       }
+                  //     }
+                  //   } on FirebaseAuthException catch (e) {
+                  //     CustomSnackbar().showCustomSnackbar(
+                  //       context,
+                  //       e.message ?? "Login Failed",
+                  //       bgColor: Colors.red,
+                  //     );
+                  //   }
+                  // },
+
+                  // onTap: () async {
+                  //   if (emailController.text.trim().isNotEmpty &&
+                  //       passwordController.text.trim().isNotEmpty) {
+                  //     try {
+                  //       final email = emailController.text.trim(); // save email
+                  //       final password = passwordController.text.trim();
+
+                  //       UserCredential userCredentialObj = await _firebaseAuth
+                  //           .signInWithEmailAndPassword(
+                  //             email: email,
+                  //             password: password,
+                  //           );
+
+                  //       CustomSnackbar().showCustomSnackbar(
+                  //         context,
+                  //         "Login Successful",
+                  //         bgColor: Colors.green,
+                  //       );
+
+                  //       Map<String, dynamic> data = {
+                  //         'email': email,
+                  //         'password': password,
+                  //         'loginFlag': true,
+                  //       };
+                  //       userController.setSharedPrefData(data);
+
+                  //       // ===== Check for Super Admin Email =====
+                  //       const superAdminEmail =
+                  //           "superadmin@gmail.com"; // your super admin email
+                  //       if (userCredentialObj.user!.email == superAdminEmail) {
+
+                  //         Navigator.of(context).pushReplacement(
+                  //           MaterialPageRoute(
+                  //             builder: (_) => SuperAdminStationScreen(),
+                  //           ),
+                  //         );
+                  //       } else {
+                  //         // Normal user navigation
+                  //         Navigator.of(context).pushReplacement(
+                  //           MaterialPageRoute(
+                  //             builder: (_) => const BottomnavigationScreen(),
+                  //           ),
+                  //         );
+                  //       }
+                  //     } on FirebaseAuthException catch (error) {
+                  //       CustomSnackbar().showCustomSnackbar(
+                  //         context,
+                  //         error.message!,
+                  //         bgColor: Colors.red,
+                  //       );
+                  //     }
+                  //   } else {
+                  //     CustomSnackbar().showCustomSnackbar(
+                  //       context,
+                  //       "Enter Valid Data.",
+                  //       bgColor: Colors.red,
+                  //     );
+                  //   }
+                  // },
+>>>>>>> 103ca37 (firestore admin side)
                   child: Container(
                     width: 350,
                     height: 56,
@@ -447,41 +731,46 @@ class _LoginPageState extends State<LoginPage> {
 
                 SizedBox(height: 20),
 
-                //Google Sign In Button
-                Container(
-                  width: 350,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFF2A2A35)),
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(23),
-                      right: Radius.circular(23),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.g_mobiledata_rounded,
+                //add station
+                // GestureDetector(
+                //   onTap: () {
+                //     Navigator.of(context).push(
+                //       MaterialPageRoute(
+                //         builder: (context) {
+                //           return AddStationScreen();
+                //         },
+                //       ),
+                //     );
+                //   },
+                //   child: Container(
+                //     width: 350,
+                //     height: 56,
+                //     decoration: BoxDecoration(
+                //       border: Border.all(color: const Color(0xFF2A2A35)),
+                //       borderRadius: const BorderRadius.horizontal(
+                //         left: Radius.circular(23),
+                //         right: Radius.circular(23),
+                //       ),
+                //     ),
 
-                        color: Colors.white,
-                        size: 30,
-                      ),
+                //     child: Row(
+                //       mainAxisAlignment: MainAxisAlignment.center,
+                //       children: [
+                //         SizedBox(width: 5),
+                //         Text(
+                //           "Add Station",
+                //           style: TextStyle(
+                //             color: Colors.white,
+                //             fontSize: 14,
+                //             fontFamily: "Arimo",
+                //           ),
+                //         ),
+                //       ],
+                //     ),
+                //   ),
+                // ),
 
-                      SizedBox(width: 5),
-                      Text(
-                        "Continue with Google",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontFamily: "Arimo",
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                SizedBox(height: 15),
+                // SizedBox(height: 15),
 
                 // Create Account
                 Row(
@@ -513,6 +802,45 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
+                ),
+                SizedBox(height: 15),
+                //add station
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return AddStationScreen();
+                        },
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: 350,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFF2A2A35)),
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(23),
+                        right: Radius.circular(23),
+                      ),
+                    ),
+
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(width: 5),
+                        Text(
+                          "Add Station",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontFamily: "Arimo",
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

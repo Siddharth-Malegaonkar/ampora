@@ -1,4 +1,7 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
+import 'package:ampora/controller/GeminiAI_Services.dart'; // Make sure to import your service class
 
 class ChatbotScreen extends StatefulWidget {
   @override
@@ -6,28 +9,15 @@ class ChatbotScreen extends StatefulWidget {
 }
 
 class _ChatbotScreenState extends State<ChatbotScreen> {
-  // Dummy messages for UI preview
   List<Map<String, dynamic>> messages = [
     {
       'type': 'bot',
       'text':
-          "Hey Siddharth!  I'm your AMPORA Assistant. How can I help you today?",
+          "Hey Siddharth! I'm your AMPORA Assistant. How can I help you today?",
       'time': '12:01 PM',
-    },
-    {
-      'type': 'user',
-      'text': "Hi! Show me nearby stations.",
-      'time': '12:02 PM',
-    },
-    {
-      'type': 'bot',
-      'text':
-          "I found 3 stations nearby:\n\n EV Pulse Point (0.8km)\n Solar Hub Station (1.2km)\n Quick Swap Center (2.1km)",
-      'time': '12:03 PM',
     },
   ];
 
-  // Quick replies
   List<Map<String, dynamic>> quickReplies = [
     {'text': 'Book Station', 'icon': '🔋'},
     {'text': 'Check Battery Health', 'icon': '💚'},
@@ -36,6 +26,67 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   ];
 
   TextEditingController inputController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  GeminiService _geminiService = GeminiService();
+
+  void sendMessage(String text) async {
+    if (text.trim().isEmpty) return;
+
+    final now = TimeOfDay.now();
+    final formattedTime =
+        "${now.hourOfPeriod.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} ${now.period == DayPeriod.am ? 'AM' : 'PM'}";
+
+    setState(() {
+      // Add user message
+      messages.add({'type': 'user', 'text': text, 'time': formattedTime});
+      inputController.clear();
+    });
+
+    // Scroll to bottom after user message
+    Future.delayed(Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+
+    try {
+      // Call OpenAI API
+      String botResponse = await _geminiService.sendMessage(text);
+
+      setState(() {
+        messages.add({
+          'type': 'bot',
+          'text': botResponse,
+          'time': formattedTime,
+        });
+      });
+
+      // Scroll to bottom after bot response
+      Future.delayed(Duration(milliseconds: 100), () {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    } catch (e) {
+      setState(() {
+        log("OpenAI error: $e");
+        messages.add({
+          'type': 'bot',
+          'text': "Sorry, I couldn't process that.",
+          'time': formattedTime,
+        });
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,9 +130,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       ],
                     ),
                   ),
-
                   SizedBox(width: 12),
-
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -109,6 +158,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             // Messages
             Expanded(
               child: ListView.builder(
+                controller: _scrollController,
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: messages.length,
                 itemBuilder: (context, index) {
@@ -234,21 +284,24 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   final reply = quickReplies[index];
                   return Padding(
                     padding: EdgeInsets.only(right: 8),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Color(0xFF1A1A1F),
-                        border: Border.all(
-                          color: Color(0xFF9B5DE5).withOpacity(0.3),
+                    child: GestureDetector(
+                      onTap: () => sendMessage(reply['text']),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        "${reply['icon']} ${reply['text']}",
-                        style: TextStyle(color: Colors.white),
+                        decoration: BoxDecoration(
+                          color: Color(0xFF1A1A1F),
+                          border: Border.all(
+                            color: Color(0xFF9B5DE5).withOpacity(0.3),
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          "${reply['icon']} ${reply['text']}",
+                          style: TextStyle(color: Colors.white),
+                        ),
                       ),
                     ),
                   );
@@ -294,15 +347,18 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     ),
                   ),
                   SizedBox(width: 10),
-                  Container(
-                    padding: EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                  GestureDetector(
+                    onTap: () => sendMessage(inputController.text),
+                    child: Container(
+                      padding: EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                        ),
+                        borderRadius: BorderRadius.circular(18),
                       ),
-                      borderRadius: BorderRadius.circular(18),
+                      child: Icon(Icons.send, color: Colors.white, size: 20),
                     ),
-                    child: Icon(Icons.send, color: Colors.white, size: 20),
                   ),
                 ],
               ),

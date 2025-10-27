@@ -48,4 +48,6 @@ class MapStationProvider extends ChangeNotifier {
     await _controller.drawRoute(start, end);
     notifyListeners();
   }
+
+  Set<Polyline> get polylines => _controller.polylines;
 }

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:developer';
 import 'package:ampora/controller/Station_Controller.dart';
 import 'package:ampora/modal/StationModal.dart';
+import 'package:ampora/provider/MapStation_Provider.dart';
 import 'package:ampora/view/BookingBattery_Screen.dart';
 import 'package:ampora/view/Booking_Screen.dart';
+import 'package:ampora/view/StationDetail_Screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -17,8 +20,10 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final StationController _controller = StationController();
+  MapStationProvider provider = MapStationProvider();
   GoogleMapController? _mapController;
   Position? _currentPosition;
+
   final PanelController _panelController = PanelController();
 
   bool tripStarted = false;
@@ -36,6 +41,14 @@ class _MapScreenState extends State<MapScreen> {
     super.initState();
     _requestLocation();
     _initializeMarkers();
+    _loadStations();
+  }
+
+  Future<void> _loadStations() async {
+    await _controller.loadStationsFromFirebase();
+    setState(() {
+      _initializeMarkers(); // now markers use Firebase data
+    });
   }
 
   Future<void> _requestLocation() async {
@@ -48,9 +61,9 @@ class _MapScreenState extends State<MapScreen> {
   void _initializeMarkers() {
     _markers =
         _controller.filteredStations.map((station) {
-          final isHighlighted = station.markerId == _highlightedMarkerId;
+          final isHighlighted = station.markerID == _highlightedMarkerId;
           return Marker(
-            markerId: station.markerId,
+            markerId: station.markerID,
             position: station.position,
             infoWindow: InfoWindow(title: station.name, snippet: station.price),
             icon:
@@ -102,16 +115,6 @@ class _MapScreenState extends State<MapScreen> {
     _mapController = controller;
   }
 
-  // double _distanceInKm(LatLng from, LatLng to) {
-  //   final meters = Geolocator.distanceBetween(
-  //     from.latitude,
-  //     from.longitude,
-  //     to.latitude,
-  //     to.longitude,
-  //   );
-  //   return meters / 1000;
-  // }
-
   void _filterStations(String query) {
     setState(() {
       _controller.filterStations(query);
@@ -122,7 +125,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _goToStation(LatLng position, MarkerId markerId) async {
     if (_mapController == null) return;
     final station = _controller.filteredStations.firstWhere(
-      (s) => s.markerId == markerId,
+      (s) => s.markerID == markerId,
     );
     setState(() {
       _highlightedMarkerId = markerId;
@@ -155,39 +158,56 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _startTrip(LatLng start, Station station) async {
+    if (_mapController == null) return;
+
     setState(() {
       tripStarted = true;
       tripDestination = station.position;
       _selectedStation = station;
+      routeDistance = '--';
+      routeDuration = '--';
     });
 
-    // draw route
-    await _controller.drawRoute(start, station.position);
+    try {
+      // Draw route
+      await _controller.drawRoute(start, station.position);
 
-    if (_mapController != null && _controller.polylineCoordinates.isNotEmpty) {
-      final bounds = _getBounds(_controller.polylineCoordinates);
+      //  Rebuild UI immediately to show polyline
+      setState(() {});
 
-      await _mapController!.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 180),
-      );
-    }
+      // Debug: log polyline points
+      if (_controller.polylineCoordinates.isEmpty) {
+        log('⚠️ Route failed: No polyline points returned.');
+      } else {
+        log(' Route fetched: ${_controller.polylineCoordinates.length} points');
 
-    // get distance & duration
-    routeDistance = '--';
-    routeDuration = '--';
-    final info = await _controller.getRouteInfo(start, station.position);
-    setState(() {
-      routeDistance = info['distance'];
-      routeDuration = info['duration'];
-    });
+        //  Wait for UI to update
+        await Future.delayed(const Duration(milliseconds: 500));
 
-    // start live ETA tracking
-    _controller.startTrackingETA(station.position, (distance, duration) {
+        //  Fit camera to show entire route
+        final bounds = _getBounds(_controller.polylineCoordinates);
+        await _mapController!.animateCamera(
+          CameraUpdate.newLatLngBounds(bounds, 160),
+        );
+      }
+
+      // Get distance & duration
+      final info = await _controller.getRouteInfo(start, station.position);
       setState(() {
-        routeDistance = distance;
-        routeDuration = duration;
+        routeDistance = info['distance'] ?? '--';
+        routeDuration = info['duration'] ?? '--';
       });
-    });
+
+      // Start live ETA tracking
+      _controller.startTrackingETA(station.position, (distance, duration) {
+        setState(() {
+          routeDistance = distance;
+          routeDuration = duration;
+        });
+      });
+    } catch (e) {
+      log('❌ Error while starting trip: $e');
+    }
   }
 
   void _endTrip() {
@@ -196,6 +216,7 @@ class _MapScreenState extends State<MapScreen> {
       tripStarted = false;
       tripDestination = null;
       _controller.polylines.clear();
+      _selectedStation = null;
     });
   }
 
@@ -224,6 +245,7 @@ class _MapScreenState extends State<MapScreen> {
                 zoom: 7.2,
               ),
               polylines: _controller.polylines,
+
               markers: _markers,
               myLocationEnabled: _currentPosition != null,
               myLocationButtonEnabled: _currentPosition != null,
@@ -370,7 +392,7 @@ class _MapScreenState extends State<MapScreen> {
             ? "${_controller.getDistanceToStation(LatLng(_currentPosition!.latitude, _currentPosition!.longitude), station).toStringAsFixed(1)} km"
             : '',
         _selectedStation != null &&
-            _selectedStation!.markerId == station.markerId,
+            _selectedStation!.markerID == station.markerID,
       );
     },
   );
@@ -431,29 +453,153 @@ class _MapScreenState extends State<MapScreen> {
         ),
       SizedBox(height: 30),
       ElevatedButton.icon(
-        onPressed: () {
-          if (_selectedStation != null) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return BookingScreen(
-                    station: _selectedStation!,
-                    isInstantBooking: false,
-                  );
-                },
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text("No station selected")));
-            return;
-          }
-        },
+        onPressed:
+            _selectedStation != null && _selectedStation!.isOpenNow
+                ? () {
+                  final station = _selectedStation!;
+                  if (station.isSwapping && station.isCharging) {
+                    // hybrid station
+                    showModalBottomSheet(
+                      isScrollControlled: true,
+                      context: context,
+                      backgroundColor: const Color(0xFF1A1A1F),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
+                      builder: (context) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: FractionallySizedBox(
+                            heightFactor: 0.20,
+                            widthFactor: 0.95,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  "Select Booking Type",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed:
+                                      station.isOpenNow
+                                          ? () {
+                                            Navigator.pop(context);
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder:
+                                                    (context) => BookingScreen(
+                                                      station: station,
+                                                      isInstantBooking: false,
+                                                    ),
+                                              ),
+                                            );
+                                          }
+                                          : null,
+                                  icon: const Icon(
+                                    Icons.bolt,
+                                    color: Colors.black,
+                                  ),
+                                  label: const Text("Book Charging"),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor:
+                                        station.isOpenNow
+                                            ? Colors.greenAccent
+                                            : Colors.greenAccent.withOpacity(
+                                              0.4,
+                                            ),
+                                    foregroundColor: Colors.black,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                ElevatedButton.icon(
+                                  onPressed:
+                                      station.isOpenNow
+                                          ? () {
+                                            Navigator.pop(context);
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder:
+                                                    (context) =>
+                                                        BookingBatteryScreen(
+                                                          station: station,
+                                                          controller:
+                                                              _controller,
+                                                        ),
+                                              ),
+                                            );
+                                          }
+                                          : null,
+                                  icon: const Icon(
+                                    Icons.battery_charging_full,
+                                    color: Colors.black,
+                                  ),
+                                  label: const Text("Book Battery Swap"),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor:
+                                        station.isOpenNow
+                                            ? Colors.blueAccent
+                                            : Colors.blueAccent.withOpacity(
+                                              0.4,
+                                            ),
+                                    foregroundColor: Colors.black,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  } else if (station.isSwapping) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder:
+                            (context) => BookingBatteryScreen(
+                              station: station,
+                              controller: _controller,
+                            ),
+                      ),
+                    );
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder:
+                            (context) => BookingScreen(
+                              station: station,
+                              isInstantBooking: false,
+                            ),
+                      ),
+                    );
+                  }
+                }
+                : null, // disables the main button if station is closed
         icon: const Icon(Icons.shopping_cart),
         label: const Text("Book Now"),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.greenAccent,
+          backgroundColor:
+              _selectedStation != null && _selectedStation!.isOpenNow
+                  ? Colors.greenAccent
+                  : Colors.greenAccent.withOpacity(0.4),
           foregroundColor: Colors.black,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -469,7 +615,7 @@ class _MapScreenState extends State<MapScreen> {
     String distance,
     bool isHighlighted,
   ) => InkWell(
-    onTap: () => _goToStation(station.position, station.markerId),
+    onTap: () => _goToStation(station.position, station.markerID),
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       margin: const EdgeInsets.only(bottom: 12),
@@ -497,12 +643,28 @@ class _MapScreenState extends State<MapScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  station.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      station.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      station.isOpenNow ? "Open Now" : "Closed",
+
+                      style: TextStyle(
+                        color:
+                            station.isOpenNow
+                                ? Colors.greenAccent
+                                : Colors.redAccent,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -541,9 +703,10 @@ class _MapScreenState extends State<MapScreen> {
     ),
   );
 
+  //station detail bottomSheet
   Widget _buildSingleStationBottomSheet(Station station) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.48,
+      initialChildSize: 0.50,
       minChildSize: 0.2,
       maxChildSize: 0.6,
       builder:
@@ -557,27 +720,58 @@ class _MapScreenState extends State<MapScreen> {
               controller: controller,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _panelController.animatePanelToPosition(0.0);
-                      },
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _panelController.animatePanelToPosition(0.0);
+                            _selectedStation = null;
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          station.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      station.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder:
+                                (context) => ChargingStationDetailsScreen(
+                                  station: station,
+                                ),
+                          ),
+                        );
+                      },
+                      child: Text(
+                        "View Station",
+                        style: const TextStyle(
+                          color: Colors.purple,
+                          decoration: TextDecoration.underline,
+                          decorationThickness: 2,
+                          decorationColor: Colors.purple,
+                        ),
                       ),
                     ),
                   ],
                 ),
 
-                // 🌞 Solar-powered tag
+                //  Solar-powered tag
                 if (station.isSolar) ...[
                   const SizedBox(height: 4),
                   Row(
@@ -594,6 +788,7 @@ class _MapScreenState extends State<MapScreen> {
                     ],
                   ),
                 ],
+                SizedBox(height: 5),
 
                 Row(
                   children: [
@@ -687,7 +882,7 @@ class _MapScreenState extends State<MapScreen> {
                       }).toList(),
                 ),
 
-                // 🔋 Battery swapping section (only if available)
+                //  Battery swapping section (only if available)
                 if (station.isSwapping && station.batteries.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const Text(
@@ -722,143 +917,187 @@ class _MapScreenState extends State<MapScreen> {
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          if (station.isSwapping && station.charging) {
-                            // hybrid station
-                            showModalBottomSheet(
-                              isScrollControlled: true,
-
-                              context: context,
-                              backgroundColor: const Color(0xFF1A1A1F),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(24),
-                                ),
-                              ),
-                              builder: (context) {
-                                return Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: FractionallySizedBox(
-                                    heightFactor: 0.20,
-                                    widthFactor: 0.95,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-
-                                      children: [
-                                        const Text(
-                                          "Select Booking Type",
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                        onPressed:
+                            _selectedStation != null &&
+                                    _selectedStation!.isOpenNow
+                                ? () {
+                                  final station = _selectedStation!;
+                                  if (station.isSwapping &&
+                                      station.isCharging) {
+                                    // hybrid station
+                                    showModalBottomSheet(
+                                      isScrollControlled: true,
+                                      context: context,
+                                      backgroundColor: const Color(0xFF1A1A1F),
+                                      shape: const RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(24),
                                         ),
-                                        const SizedBox(height: 16),
-                                        ElevatedButton.icon(
-                                          onPressed: () {
-                                            Navigator.pop(
-                                              context,
-                                            ); // close modal
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder:
-                                                    (context) => BookingScreen(
-                                                      station: station,
-                                                      isInstantBooking: false,
+                                      ),
+                                      builder: (context) {
+                                        return Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: FractionallySizedBox(
+                                            heightFactor: 0.20,
+                                            widthFactor: 0.95,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                const Text(
+                                                  "Select Booking Type",
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 16),
+                                                ElevatedButton.icon(
+                                                  onPressed:
+                                                      station.isOpenNow
+                                                          ? () {
+                                                            Navigator.pop(
+                                                              context,
+                                                            );
+                                                            Navigator.of(
+                                                              context,
+                                                            ).push(
+                                                              MaterialPageRoute(
+                                                                builder:
+                                                                    (
+                                                                      context,
+                                                                    ) => BookingScreen(
+                                                                      station:
+                                                                          station,
+                                                                      isInstantBooking:
+                                                                          false,
+                                                                    ),
+                                                              ),
+                                                            );
+                                                          }
+                                                          : null,
+                                                  icon: const Icon(
+                                                    Icons.bolt,
+                                                    color: Colors.black,
+                                                  ),
+                                                  label: const Text(
+                                                    "Book Charging",
+                                                  ),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        station.isOpenNow
+                                                            ? Colors.greenAccent
+                                                            : Colors.greenAccent
+                                                                .withOpacity(
+                                                                  0.4,
+                                                                ),
+                                                    foregroundColor:
+                                                        Colors.black,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
                                                     ),
-                                              ),
-                                            );
-                                          },
-                                          icon: const Icon(
-                                            Icons.bolt,
-                                            color: Colors.black,
-                                          ),
-                                          label: const Text("Book Charging"),
-
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.greenAccent,
-                                            foregroundColor: Colors.black,
-
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 14,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        ElevatedButton.icon(
-                                          onPressed: () {
-                                            Navigator.pop(context);
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder:
-                                                    (context) =>
-                                                        BookingBatteryScreen(
-                                                          station: station,
-                                                          controller:
-                                                              _controller,
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          vertical: 14,
                                                         ),
-                                              ),
-                                            );
-                                          },
-                                          icon: const Icon(
-                                            Icons.battery_charging_full,
-                                            color: Colors.black,
-                                          ),
-                                          label: const Text(
-                                            "Book Battery Swap",
-                                          ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.blueAccent,
-                                            foregroundColor: Colors.black,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 10),
+                                                ElevatedButton.icon(
+                                                  onPressed:
+                                                      station.isOpenNow
+                                                          ? () {
+                                                            Navigator.pop(
+                                                              context,
+                                                            );
+                                                            Navigator.of(
+                                                              context,
+                                                            ).push(
+                                                              MaterialPageRoute(
+                                                                builder:
+                                                                    (
+                                                                      context,
+                                                                    ) => BookingBatteryScreen(
+                                                                      station:
+                                                                          station,
+                                                                      controller:
+                                                                          _controller,
+                                                                    ),
+                                                              ),
+                                                            );
+                                                          }
+                                                          : null,
+                                                  icon: const Icon(
+                                                    Icons.battery_charging_full,
+                                                    color: Colors.black,
+                                                  ),
+                                                  label: const Text(
+                                                    "Book Battery Swap",
+                                                  ),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        station.isOpenNow
+                                                            ? Colors.blueAccent
+                                                            : Colors.blueAccent
+                                                                .withOpacity(
+                                                                  0.4,
+                                                                ),
+                                                    foregroundColor:
+                                                        Colors.black,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                    ),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          vertical: 14,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 14,
-                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          } else if (station.isSwapping) {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder:
-                                    (context) => BookingBatteryScreen(
-                                      station: station,
-                                      controller: _controller,
-                                    ),
-                              ),
-                            );
-                          } else {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder:
-                                    (context) => BookingScreen(
-                                      station: station,
-                                      isInstantBooking: false,
-                                    ),
-                              ),
-                            );
-                          }
-                        },
-
+                                        );
+                                      },
+                                    );
+                                  } else if (station.isSwapping) {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder:
+                                            (context) => BookingBatteryScreen(
+                                              station: station,
+                                              controller: _controller,
+                                            ),
+                                      ),
+                                    );
+                                  } else {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder:
+                                            (context) => BookingScreen(
+                                              station: station,
+                                              isInstantBooking: false,
+                                            ),
+                                      ),
+                                    );
+                                  }
+                                }
+                                : null, // disables the main button if station is closed
                         icon: const Icon(Icons.shopping_cart),
                         label: const Text("Book Now"),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.greenAccent,
+                          backgroundColor:
+                              _selectedStation != null &&
+                                      _selectedStation!.isOpenNow
+                                  ? Colors.greenAccent
+                                  : Colors.greenAccent.withOpacity(0.4),
                           foregroundColor: Colors.black,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),

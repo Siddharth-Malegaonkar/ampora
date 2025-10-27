@@ -1,12 +1,20 @@
 import 'dart:ui';
+import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/provider/Vehicle_Provider.dart';
+import 'package:ampora/view/Login_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+<<<<<<< HEAD
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
  
 
+=======
+import 'package:shared_preferences/shared_preferences.dart';
+//import 'package:cached_network_image/cached_network_image.dart';
+>>>>>>> 103ca37 (firestore admin side)
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,6 +26,51 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen>
     with SingleTickerProviderStateMixin {
   int? selectedIndex;
+  UserController userController = UserController();
+
+  // User data variables
+  String userName = "";
+  String userEmail = "";
+  String userRole = "";
+  String profileImageUrl = "";
+  bool isLoadingImage = true;
+
+  @override
+  void initState() {
+    super.initState();
+    getData();
+  }
+
+  void getData() async {
+    await userController.getSharedPrefData();
+
+    // Fetch from Firestore if SharedPref is missing the image URL
+    if (userController.profileImageUrl.isEmpty) {
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(userController.uid)
+              .get();
+
+      if (doc.exists && doc.data()?['profile_image_url'] != null) {
+        userController.profileImageUrl = doc.data()?['profile_image_url'];
+        // Save in SharedPreferences for next app launch
+        await userController.setSharedPrefData({
+          'profile_image_url': userController.profileImageUrl,
+        });
+      }
+    }
+
+    setState(() {
+      userName =
+          "${userController.firstName} ${userController.lastName}".trim();
+      if (userName.isEmpty) userName = "User";
+      userEmail = userController.email;
+      userRole = userController.role;
+      profileImageUrl = userController.profileImageUrl;
+      isLoadingImage = false;
+    });
+  }
 
   // Service names - change these to the EV companies you want
   final List<String> _serviceNames = [
@@ -78,6 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         height: 100,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+<<<<<<< HEAD
                           image: DecorationImage(
                           image: user?.photoURL != null
                               ? NetworkImage(user!.photoURL!)
@@ -85,6 +139,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                           fit: BoxFit.cover,
                         ),
 
+=======
+>>>>>>> 103ca37 (firestore admin side)
                           boxShadow: [
                             BoxShadow(
                               color: const Color(0xFF9B5DE5).withOpacity(0.4),
@@ -93,11 +149,63 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                           ],
                         ),
+                        child: ClipOval(
+                          child:
+                              isLoadingImage
+                                  ? Container(
+                                    color: const Color(0xFF1A1A1F),
+                                    child: const Center(
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFF9B5DE5),
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                  : profileImageUrl.isNotEmpty
+                                  ? Image.network(
+                                    profileImageUrl,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (
+                                      context,
+                                      child,
+                                      loadingProgress,
+                                    ) {
+                                      if (loadingProgress == null) return child;
+                                      return Container(
+                                        color: const Color(0xFF1A1A1F),
+                                        child: const Center(
+                                          child: CircularProgressIndicator(
+                                            color: Color(0xFF9B5DE5),
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            Container(
+                                              color: const Color(0xFF1A1A1F),
+                                              child: const Icon(
+                                                Icons.person,
+                                                color: Color(0xFF9B5DE5),
+                                                size: 50,
+                                              ),
+                                            ),
+                                  )
+                                  : Container(
+                                    color: const Color(0xFF1A1A1F),
+                                    child: const Icon(
+                                      Icons.person,
+                                      color: Color(0xFF9B5DE5),
+                                      size: 50,
+                                    ),
+                                  ),
+                        ),
                       ),
                       Container(
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.green,
+                          color: Color(0xFF9B5DE5),
                         ),
                         padding: const EdgeInsets.all(6),
                         child: const Icon(
@@ -109,6 +217,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ],
                   ),
                   const SizedBox(width: 18),
+<<<<<<< HEAD
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -123,9 +232,27 @@ class _ProfileScreenState extends State<ProfileScreen>
                             fontFamily: "Arimo",
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.3,
+=======
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 220,
+                          child: Text(
+                            userName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontFamily: "Arimo",
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.3,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+>>>>>>> 103ca37 (firestore admin side)
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
+<<<<<<< HEAD
                       ),
                       const SizedBox(height: 6),
                       SizedBox(
@@ -137,11 +264,53 @@ class _ProfileScreenState extends State<ProfileScreen>
                             color: Color(0xFFC4C4C4),
                             fontSize: 13,
                             fontFamily: "Arimo",
+=======
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: 200,
+                          child: Text(
+                            userEmail,
+                            style: const TextStyle(
+                              color: Color(0xFFC4C4C4),
+                              fontSize: 16,
+                              fontFamily: "Arimo",
+                            ),
+                            overflow: TextOverflow.ellipsis,
+>>>>>>> 103ca37 (firestore admin side)
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                        if (userRole.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF9B5DE5).withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFF9B5DE5).withOpacity(0.5),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              userRole == 'stationAdmin'
+                                  ? 'Station Admin'
+                                  : userRole == 'superAdmin'
+                                  ? 'Super Admin'
+                                  : 'User',
+                              style: const TextStyle(
+                                color: Color(0xFF9B5DE5),
+                                fontSize: 12,
+                                fontFamily: "Arimo",
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -155,19 +324,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                   _buildInfoBox(
                     Icons.bolt,
                     const Color(0xFF9B5DE5),
-                    "24",
+                    "${userController.sessions}",
                     "Sessions",
                   ),
                   _buildInfoBox(
                     Icons.battery_charging_full,
                     Colors.green,
-                    "8",
+                    "${userController.swaps}",
                     "Swaps",
                   ),
                   _buildInfoBox(
                     Icons.monetization_on,
                     Colors.lightBlueAccent,
-                    "1200",
+                    "${userController.coins}",
                     "Coins",
                   ),
                 ],
@@ -306,7 +475,18 @@ class _ProfileScreenState extends State<ProfileScreen>
 
               // Sign Out
               GestureDetector(
-                onTap: () => setState(() => selectedIndex = 4),
+                onTap: () async {
+                  SharedPreferences sharedPreferences =
+                      await SharedPreferences.getInstance();
+                  sharedPreferences.clear();
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (context) {
+                        return LoginPage();
+                      },
+                    ),
+                  );
+                },
                 child: Container(
                   width: 366.8,
                   height: 51.2,
@@ -528,7 +708,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                 fontFamily: "Arimo",
               ),
             ),
+<<<<<<< HEAD
             const SizedBox(height: 4),
+=======
+>>>>>>> 103ca37 (firestore admin side)
             const Spacer(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
