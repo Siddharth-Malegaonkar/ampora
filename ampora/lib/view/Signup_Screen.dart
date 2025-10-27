@@ -125,6 +125,12 @@ class _SignUpPageState extends State<SignUpPage> {
       UserCredential userCredential = await _firebaseAuth
           .createUserWithEmailAndPassword(email: email, password: password);
 
+          await userCredential.user!.updateDisplayName(
+            "${firstNameController.text.trim()} ${lastNameController.text.trim()}"
+          );
+          await userCredential.user!.reload(); 
+
+
       String uid = userCredential.user!.uid;
 
       // Save to Firestore

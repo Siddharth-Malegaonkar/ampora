@@ -1,6 +1,8 @@
 import 'package:ampora/provider/MapStation_Provider.dart';
 
 import 'package:ampora/provider/Vehicle_Provider.dart';
+import 'package:ampora/view/BottomNavigation_Screen.dart';
+import 'package:ampora/view/Profile_Screen.dart';
 
 import 'package:ampora/view/Splash_Screen.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -40,7 +42,7 @@ class MainApp extends StatelessWidget {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Ampora',
-      home: AmporaSplashScreen(), // Start from splash
+      home: AmporaSplashScreen(),
     );
   }
 }

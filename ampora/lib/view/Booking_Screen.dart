@@ -4,6 +4,8 @@ import 'package:ampora/provider/MapStation_Provider.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:ampora/view/EVChargingGuide_Screen.dart';
+
 
 class BookingScreen extends StatefulWidget {
   final Station station;
@@ -290,6 +292,28 @@ class _BookingScreenState extends State<BookingScreen> {
                     }).toList(),
               ),
               SizedBox(height: 16),
+
+              //ev charging guide 
+              Center(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1A1A1F),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => EVChargingGuideScreen()),
+                    );
+                  },
+                  child: const Text(
+                    "Don't know which type?",
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+
 
               // Estimated Charge
               Text(

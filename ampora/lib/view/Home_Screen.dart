@@ -280,26 +280,28 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                     ),
 
                                     // Banner text
-                                    Align(
-                                      alignment: Alignment.bottomLeft,
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(20.0),
-                                        child: Text(
-                                          _getBannerTitle(index),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 1.2,
-                                            shadows: [
-                                              Shadow(
-                                                color: Colors.black87,
-                                                blurRadius: 10,
-                                                offset: Offset(2, 3),
-                                              ),
-                                            ],
-                                          ),
+                                    Positioned(
+                                      top: 18, // Distance from top
+                                      left: 16, // Fully left-aligned
+                                      right: 16, // Optional: prevents text from going off the screen
+                                      child: Text(
+                                        _getBannerTitle(index),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 1.1,
+                                          shadows: [
+                                            Shadow(
+                                              color: Colors.black87,
+                                              blurRadius: 8,
+                                              offset: Offset(1, 2),
+                                            ),
+                                          ],
                                         ),
+                                        textAlign: TextAlign.start, // ensures left alignment
+                                        maxLines: 3, // allow up to 3 lines
+                                        overflow: TextOverflow.visible, // wrap words to next line
                                       ),
                                     ),
                                   ],
