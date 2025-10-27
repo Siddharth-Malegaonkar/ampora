@@ -13,6 +13,7 @@ dependencies:
   dots_indicator: ^4.0.1
   firebase_auth: ^6.1.1
   firebase_core: ^4.2.0
+  firebase_storage: ^13.0.3
   flex_color_scheme: ^8.2.0
   flutter:
     sdk: flutter
@@ -47,3 +48,4 @@ flutter:
   - assets\images\be6.jpg
   - assets\images\ather3.webp
   - assets\images\iqube.jpg
+  - assets/images/download.jpg

@@ -351,38 +351,31 @@ class _LoginPageState extends State<LoginPage> {
                 //Sign In Button
                 GestureDetector(
                   onTap: () async {
-                    if(emailController.text.trim().isNotEmpty &&
-                    passwordController.text.trim().isNotEmpty) {
+                    if (emailController.text.trim().isNotEmpty &&
+                        passwordController.text.trim().isNotEmpty) {
                       try {
-                      UserCredential userCredentialObj = await _firebaseAuth.signInWithEmailAndPassword (
-                        email: emailController.text,
-                        password: passwordController.text,
-                      );
-                      CustomSnackbar().showCustomSnackbar (
-                        context,
-                        "Login Successful",
-                        bgColor: Colors.green,
-                      );
+                        UserCredential userCredentialObj =
+                            await _firebaseAuth.signInWithEmailAndPassword(
+                          email: emailController.text,
+                          password: passwordController.text,
+                        );
 
-                      emailController.clear();
-                      passwordController.clear();
-                      Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const BottomnavigationScreen()),
-                    );
+                        CustomSnackbar.show(context, "Login Successful", isSuccess: true);
 
-                    } on FirebaseAuthException catch (error) {
-                      CustomSnackbar().showCustomSnackbar(context,
-                      error.message!,
-                      bgColor: Colors.red,
-                      );
-                    } 
-                  } else {
-                    CustomSnackbar().showCustomSnackbar(context, 
-                    "Enter Valid Data.",
-                    bgColor: Colors.red,
-                    );
-                  }
+                        emailController.clear();
+                        passwordController.clear();
+
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(builder: (_) => const BottomnavigationScreen()),
+                        );
+                      } on FirebaseAuthException catch (error) {
+                        CustomSnackbar.show(context, error.message ?? "Login failed", isSuccess: false);
+                      }
+                    } else {
+                      CustomSnackbar.show(context, "Enter Valid Data.", isSuccess: false);
+                    }
                   },
+
                   child: Container(
                     width: 350,
                     height: 56,

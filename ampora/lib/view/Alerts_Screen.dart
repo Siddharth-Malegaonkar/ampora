@@ -79,7 +79,7 @@ class _AlertsPageState extends State<AlertsScreen> {
       backgroundColor: const Color(0xFF0C0C0E),
       body: Stack(
         children: [
-          // 🔹 Blurred Gradient Background
+          //  Blurred Gradient Background
           Center(
             child: Container(
               width: 500,
@@ -102,7 +102,7 @@ class _AlertsPageState extends State<AlertsScreen> {
             ),
           ),
 
-          // 🔹 Scrollable Content
+          // Scrollable Content
           ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
             children: [
@@ -136,7 +136,7 @@ class _AlertsPageState extends State<AlertsScreen> {
 
               const SizedBox(height: 30),
 
-              // 🔹 Tab Switcher
+              //  Tab Switcher
               Container(
                 width: 366.8,
                 height: 48,
@@ -194,7 +194,7 @@ class _AlertsPageState extends State<AlertsScreen> {
 
               const SizedBox(height: 30),
 
-              // 🔹 Notification Cards
+              //  Notification Cards
               for (var n in filtered) _buildNotificationBox(n),
             ],
           ),
@@ -203,7 +203,7 @@ class _AlertsPageState extends State<AlertsScreen> {
     );
   }
 
-  // 🔹 Reusable Tab Button
+  //  Reusable Tab Button
   Widget _buildTabButton(String text, int index) {
     return Expanded(
       child: GestureDetector(
@@ -222,8 +222,8 @@ class _AlertsPageState extends State<AlertsScreen> {
     );
   }
 
-  // 🔹 Notification Box
-  // 🔹 Notification Box (fixed theme)
+  
+  //  Notification Box (fixed theme)
   Widget _buildNotificationBox(Map<String, dynamic> n) {
     return Container(
       width: 366.8,
