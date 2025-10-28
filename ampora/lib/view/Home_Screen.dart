@@ -43,36 +43,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String uid = "";
   Stream<QuerySnapshot>? _bookingsStream;
 
-  // void _initBookingsStream() async {
-  //   final prefs = await SharedPreferences.getInstance();
-  //   final userId = prefs.getString('user_id'); // ensure this exists
-  //   if (userId != null) {
-  //     setState(() {
-  //       _bookingsStream =
-  //           FirebaseFirestore.instance
-  //               .collection('bookings')
-  //               .where('userId', isEqualTo: userId)
-  //               .orderBy('time', descending: true)
-  //               .snapshots();
-  //     });
-  //   }
-  // }
-
-  // final List<Map<String, String>> upcomingBookings = [
-  //   {
-  //     'station': 'EV Pulse Point',
-  //     'time': '2:30 PM Today',
-  //     'status': 'confirmed',
-  //     'type': 'Fast Charge',
-  //   },
-  //   {
-  //     'station': 'Solar Hub Station',
-  //     'time': 'Tomorrow 10:00 AM',
-  //     'status': 'pending',
-  //     'type': 'Battery Swap',
-  //   },
-  // ];
-
   //double _currentBannerPosition = 0.0;
 
   List<String> bannerImages = [
@@ -97,6 +67,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+
+    // Initialize animation controllers
     _swapController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -114,6 +86,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _findScale = Tween<double>(begin: 1, end: 1.2).animate(
       CurvedAnimation(parent: _findController, curve: Curves.easeInOut),
     );
+
+    // Auto-scroll banner
     Timer.periodic(const Duration(seconds: 3), (Timer timer) {
       if (_pageController.hasClients) {
         int nextPage = (_currentBannerIndex.toInt() + 1) % bannerImages.length;
@@ -125,22 +99,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       }
     });
 
-    _loadUserName();
-    //  Header animation setup
+    // Header animation setup
     _headerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
 
-    // Slide from left to right for "Hey User"
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(-1.5, 0), // start off-screen
+      begin: const Offset(-1.5, 0),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _headerController, curve: Curves.easeOut),
     );
 
-    // Fade-in for subtitle
     _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
         parent: _headerController,
@@ -148,11 +119,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ),
     );
 
-    // Start animation
-    _headerController.forward();
+    _loadUserData();
+  }
 
-    getData();
-    //_initBookingsStream();
+  Future<void> _loadUserData() async {
+    try {
+      // Load from UserController
+      await userController.getSharedPrefData();
+
+      // Load from SharedPreferences (for first name)
+      final prefs = await SharedPreferences.getInstance();
+
+      setState(() {
+        _firstName =
+            userController.firstName.isNotEmpty
+                ? userController.firstName
+                : prefs.getString('first_Name') ?? 'User';
+        coins = userController.coins;
+        uid = userController.uid;
+      });
+
+      // Start animation AFTER data is loaded
+      _headerController.forward();
+
+      log("✅ User loaded: $_firstName, Coins: $coins, UID: $uid");
+    } catch (e) {
+      log("❌ Error loading user data: $e");
+      setState(() {
+        _firstName = 'User';
+      });
+      _headerController.forward();
+    }
   }
 
   getData() async {
@@ -174,18 +171,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   String? _firstName;
-
-  Future<void> _loadUserName() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _firstName = prefs.getString('first_name') ?? 'User';
-    });
-    FirebaseFirestore.instance.collection('bookings').get().then((snap) {
-      for (var doc in snap.docs) {
-        log("📄 Booking: ${doc.data()}");
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -327,7 +312,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                     Positioned(
                                       top: 18, // Distance from top
                                       left: 16, // Fully left-aligned
-                                      right: 16, // Optional: prevents text from going off the screen
+                                      right:
+                                          16, // Optional: prevents text from going off the screen
                                       child: Text(
                                         _getBannerTitle(index),
                                         style: const TextStyle(
@@ -343,9 +329,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                             ),
                                           ],
                                         ),
-                                        textAlign: TextAlign.start, // ensures left alignment
+                                        textAlign:
+                                            TextAlign
+                                                .start, // ensures left alignment
                                         maxLines: 3, // allow up to 3 lines
-                                        overflow: TextOverflow.visible, // wrap words to next line
+                                        overflow:
+                                            TextOverflow
+                                                .visible, // wrap words to next line
                                       ),
                                     ),
                                   ],

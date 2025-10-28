@@ -11,9 +11,10 @@ class AlertsScreen extends StatefulWidget {
 }
 
 class _AlertsPageState extends State<AlertsScreen> {
-  int _selectedIndex = 0; // 0 = All, 1 = Bookings, 2 = Status
+  int _selectedIndex = 0; // 0 = All, 1 = Active, 2 = History
   final UserController _userController = UserController();
   String userId = '';
+  List<Map<String, dynamic>> _bookings = [];
 
   @override
   void initState() {
@@ -23,12 +24,40 @@ class _AlertsPageState extends State<AlertsScreen> {
 
   Future<void> _loadUserData() async {
     await _userController.getSharedPrefData();
+    userId = _userController.uid;
+    _fetchBookings();
+  }
+
+  Future<void> _fetchBookings() async {
+    if (userId.isEmpty) return;
+
+    final snapshot =
+        await FirebaseFirestore.instance
+            .collection('bookings')
+            .where('userId', isEqualTo: userId)
+            .orderBy('createdAt', descending: true)
+            .get();
+
     setState(() {
-      userId = _userController.uid;
+      _bookings = snapshot.docs.map((d) => d.data()).toList();
     });
   }
 
-  // Get icon based on booking status
+  List<Map<String, dynamic>> get filtered {
+    if (_selectedIndex == 1) {
+      return _bookings
+          .where((b) => b['status'] == 'pending' || b['status'] == 'confirmed')
+          .toList();
+    } else if (_selectedIndex == 2) {
+      return _bookings
+          .where(
+            (b) => b['status'] == 'completed' || b['status'] == 'cancelled',
+          )
+          .toList();
+    }
+    return _bookings;
+  }
+
   IconData _getIcon(String status, String bookingType) {
     if (status == 'pending') {
       return Icons.schedule;
@@ -44,7 +73,6 @@ class _AlertsPageState extends State<AlertsScreen> {
     return Icons.notifications;
   }
 
-  // Get icon color based on status
   Color _getIconColor(String status) {
     switch (status) {
       case 'pending':
@@ -60,7 +88,6 @@ class _AlertsPageState extends State<AlertsScreen> {
     }
   }
 
-  // Generate notification message based on booking
   String _getMessage(Map<String, dynamic> booking) {
     final status = booking['status'] ?? 'pending';
     final bookingType = booking['bookingType'] ?? 'charging';
@@ -81,7 +108,6 @@ class _AlertsPageState extends State<AlertsScreen> {
     return 'Booking update';
   }
 
-  // Generate title based on booking
   String _getTitle(String status, String bookingType) {
     if (status == 'pending') {
       return 'Booking Pending';
@@ -95,7 +121,6 @@ class _AlertsPageState extends State<AlertsScreen> {
     return 'Booking Update';
   }
 
-  // Format timestamp to relative time
   String _formatTime(Timestamp? timestamp) {
     if (timestamp == null) return 'Just now';
 
@@ -122,7 +147,6 @@ class _AlertsPageState extends State<AlertsScreen> {
       backgroundColor: const Color(0xFF0C0C0E),
       body: Stack(
         children: [
-          //  Blurred Gradient Background
           Center(
             child: Container(
               width: 500,
@@ -144,42 +168,30 @@ class _AlertsPageState extends State<AlertsScreen> {
               ),
             ),
           ),
-
-          // Scrollable Content
           ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 80),
             children: [
-              // Title
-              const SizedBox(
-                width: 366.8,
-                height: 36,
-                child: Text(
-                  "Notifications",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontFamily: "Arimo",
-                    fontWeight: FontWeight.bold,
-                  ),
+              const Text(
+                "Notifications",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontFamily: "Arimo",
+                  fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 6),
-              const SizedBox(
-                width: 366.8,
-                height: 24,
-                child: Text(
-                  "Stay tuned with your EV journey",
-                  style: TextStyle(
-                    color: Color(0xFFC4C4C4),
-                    fontSize: 16,
-                    fontFamily: "Arimo",
-                  ),
+              const Text(
+                "Stay tuned with your EV journey",
+                style: TextStyle(
+                  color: Color(0xFFC4C4C4),
+                  fontSize: 16,
+                  fontFamily: "Arimo",
                 ),
               ),
-
               const SizedBox(height: 30),
 
-              //  Tab Switcher
+              // Tabs
               Container(
                 width: 366.8,
                 height: 48,
@@ -190,7 +202,6 @@ class _AlertsPageState extends State<AlertsScreen> {
                 ),
                 child: Stack(
                   children: [
-                    // Moving Gradient Pill
                     AnimatedAlign(
                       alignment:
                           _selectedIndex == 0
@@ -207,22 +218,10 @@ class _AlertsPageState extends State<AlertsScreen> {
                           borderRadius: BorderRadius.circular(24),
                           gradient: const LinearGradient(
                             colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF9B5DE5).withOpacity(0.5),
-                              blurRadius: 12,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                       ),
                     ),
-
-                    // Buttons
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -234,91 +233,21 @@ class _AlertsPageState extends State<AlertsScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 30),
 
-<<<<<<< HEAD
-              //  Notification Cards
-              for (var n in filtered) _buildNotificationBox(n),
-=======
-              // 🔹 Live Bookings Stream
-              if (userId.isNotEmpty)
-                StreamBuilder<QuerySnapshot>(
-                  stream:
-                      FirebaseFirestore.instance
-                          .collection('bookings')
-                          .where('userId', isEqualTo: userId)
-                          .orderBy('createdAt', descending: true)
-                          .limit(50)
-                          .snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20),
-                          child: CircularProgressIndicator(
-                            color: Color(0xFF9B5DE5),
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (snapshot.hasError) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Text(
-                            'Error loading bookings',
-                            style: TextStyle(color: Colors.red, fontSize: 16),
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return _buildEmptyState();
-                    }
-
-                    // Filter based on selected tab
-                    var docs = snapshot.data!.docs;
-                    if (_selectedIndex == 1) {
-                      // Active bookings (pending or confirmed)
-                      docs =
-                          docs.where((doc) {
-                            final status = doc['status'] ?? '';
-                            return status == 'pending' || status == 'confirmed';
-                          }).toList();
-                    } else if (_selectedIndex == 2) {
-                      // History (completed or cancelled)
-                      docs =
-                          docs.where((doc) {
-                            final status = doc['status'] ?? '';
-                            return status == 'completed' ||
-                                status == 'cancelled';
-                          }).toList();
-                    }
-
-                    if (docs.isEmpty) {
-                      return _buildEmptyState();
-                    }
-
-                    return Column(
-                      children:
-                          docs.map((doc) {
-                            final data = doc.data() as Map<String, dynamic>;
-                            return _buildNotificationBox(data);
-                          }).toList(),
-                    );
-                  },
-                )
-              else
+              // Notifications
+              if (filtered.isEmpty)
                 const Center(
                   child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: CircularProgressIndicator(color: Color(0xFF9B5DE5)),
+                    padding: EdgeInsets.only(top: 100),
+                    child: Text(
+                      "No notifications yet",
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
                   ),
-                ),
->>>>>>> 103ca37 (firestore admin side)
+                )
+              else
+                for (var n in filtered) _buildNotificationBox(n),
             ],
           ),
         ],
@@ -326,54 +255,6 @@ class _AlertsPageState extends State<AlertsScreen> {
     );
   }
 
-<<<<<<< HEAD
-  //  Reusable Tab Button
-=======
-  // 🔹 Empty State
-  Widget _buildEmptyState() {
-    return Container(
-      padding: const EdgeInsets.all(40),
-      child: Column(
-        children: [
-          Icon(
-            _selectedIndex == 1
-                ? Icons.event_available
-                : _selectedIndex == 2
-                ? Icons.history
-                : Icons.notifications_none,
-            size: 80,
-            color: Colors.white.withOpacity(0.3),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _selectedIndex == 0
-                ? 'No bookings yet'
-                : _selectedIndex == 1
-                ? 'No active bookings'
-                : 'No booking history',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _selectedIndex == 1
-                ? 'Book a charging or swap session to get started!'
-                : 'Your completed bookings will appear here',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 🔹 Reusable Tab Button
->>>>>>> 103ca37 (firestore admin side)
   Widget _buildTabButton(String text, int index) {
     return Expanded(
       child: GestureDetector(
@@ -392,21 +273,13 @@ class _AlertsPageState extends State<AlertsScreen> {
     );
   }
 
-<<<<<<< HEAD
-  
-  //  Notification Box (fixed theme)
-  Widget _buildNotificationBox(Map<String, dynamic> n) {
-=======
-  // 🔹 Notification Box (from booking data)
   Widget _buildNotificationBox(Map<String, dynamic> booking) {
     final status = booking['status'] ?? 'pending';
     final bookingType = booking['bookingType'] ?? 'charging';
 
->>>>>>> 103ca37 (firestore admin side)
     return Container(
-      width: 366.8,
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.only(left: 16, top: 16, right: 16, bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF1A1A1F),
         borderRadius: BorderRadius.circular(16),
@@ -414,19 +287,10 @@ class _AlertsPageState extends State<AlertsScreen> {
           color: const Color(0xFF9B5DE5).withOpacity(0.4),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF9B5DE5).withOpacity(0.15),
-            blurRadius: 12,
-            spreadRadius: 2,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Left mini box with icon
           Container(
             width: 44,
             height: 44,
@@ -442,8 +306,6 @@ class _AlertsPageState extends State<AlertsScreen> {
             ),
           ),
           const SizedBox(width: 12),
-
-          // Right text content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,12 +318,11 @@ class _AlertsPageState extends State<AlertsScreen> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
-                          fontFamily: "Arimo",
                           fontWeight: FontWeight.bold,
+                          fontFamily: "Arimo",
                         ),
                       ),
                     ),
-                    // Status badge
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -488,10 +349,7 @@ class _AlertsPageState extends State<AlertsScreen> {
                   style: const TextStyle(
                     color: Color(0xFFC4C4C4),
                     fontSize: 13,
-                    fontFamily: "Arimo",
                   ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -502,17 +360,16 @@ class _AlertsPageState extends State<AlertsScreen> {
                       style: const TextStyle(
                         color: Color(0xFF9B5DE5),
                         fontSize: 12,
-                        fontFamily: "Arimo",
                       ),
                     ),
-                    Text(
-                      'ID: ${booking['bookingId']?.substring(booking['bookingId'].length - 6)}',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.4),
-                        fontSize: 11,
-                        fontFamily: "Arimo",
+                    if (booking['bookingId'] != null)
+                      Text(
+                        'ID: ${booking['bookingId'].toString().substring(booking['bookingId'].length - 6)}',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.4),
+                          fontSize: 11,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],

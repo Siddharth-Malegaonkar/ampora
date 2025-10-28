@@ -1,20 +1,15 @@
 import 'dart:ui';
 import 'package:ampora/controller/User_Controller.dart';
+import 'package:ampora/modal/VehicleDetailsModal.dart';
 import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/Login_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-<<<<<<< HEAD
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
- 
-
-=======
-import 'package:shared_preferences/shared_preferences.dart';
-//import 'package:cached_network_image/cached_network_image.dart';
->>>>>>> 103ca37 (firestore admin side)
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -27,6 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     with SingleTickerProviderStateMixin {
   int? selectedIndex;
   UserController userController = UserController();
+  late VehicleProvider vehicleProvider;
 
   // User data variables
   String userName = "";
@@ -34,11 +30,14 @@ class _ProfileScreenState extends State<ProfileScreen>
   String userRole = "";
   String profileImageUrl = "";
   bool isLoadingImage = true;
+  Vehicle? vehicle;
 
   @override
   void initState() {
     super.initState();
+    vehicleProvider = Provider.of<VehicleProvider>(context, listen: false);
     getData();
+    _loadVehicle();
   }
 
   void getData() async {
@@ -72,6 +71,11 @@ class _ProfileScreenState extends State<ProfileScreen>
     });
   }
 
+  Future<void> _loadVehicle() async {
+    final fetchedVehicle = await vehicleProvider.fetchVehicle();
+    setState(() => vehicle = fetchedVehicle);
+  }
+
   // Service names - change these to the EV companies you want
   final List<String> _serviceNames = [
     "Ather Energy Service",
@@ -85,7 +89,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   Widget build(BuildContext context) {
     final vehicle = Provider.of<VehicleProvider>(context).vehicle;
     final User? user = FirebaseAuth.instance.currentUser;
-
 
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C0E),
@@ -116,7 +119,12 @@ class _ProfileScreenState extends State<ProfileScreen>
 
           // Scrollable Content
           ListView(
-          padding: const EdgeInsets.fromLTRB(20, 80, 20, 30), // reduced bottom padding
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              80,
+              20,
+              30,
+            ), // reduced bottom padding
 
             children: [
               // Profile Header
@@ -131,16 +139,17 @@ class _ProfileScreenState extends State<ProfileScreen>
                         height: 100,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-<<<<<<< HEAD
                           image: DecorationImage(
-                          image: user?.photoURL != null
-                              ? NetworkImage(user!.photoURL!)
-                              : const AssetImage("assets/images/download.jpg") as ImageProvider,
-                          fit: BoxFit.cover,
-                        ),
+                            image:
+                                user?.photoURL != null
+                                    ? NetworkImage(user!.photoURL!)
+                                    : const AssetImage(
+                                          "assets/images/download.jpg",
+                                        )
+                                        as ImageProvider,
+                            fit: BoxFit.cover,
+                          ),
 
-=======
->>>>>>> 103ca37 (firestore admin side)
                           boxShadow: [
                             BoxShadow(
                               color: const Color(0xFF9B5DE5).withOpacity(0.4),
@@ -217,7 +226,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ],
                   ),
                   const SizedBox(width: 18),
-<<<<<<< HEAD
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -225,34 +233,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                         width: 220,
                         height: 44,
                         child: Text(
-                          user?.displayName ?? "User",
+                          userName ?? "User",
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 26,
                             fontFamily: "Arimo",
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.3,
-=======
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 220,
-                          child: Text(
-                            userName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontFamily: "Arimo",
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.3,
-                            ),
-                            overflow: TextOverflow.ellipsis,
->>>>>>> 103ca37 (firestore admin side)
                           ),
                         ),
-<<<<<<< HEAD
                       ),
                       const SizedBox(height: 6),
                       SizedBox(
@@ -264,53 +253,41 @@ class _ProfileScreenState extends State<ProfileScreen>
                             color: Color(0xFFC4C4C4),
                             fontSize: 13,
                             fontFamily: "Arimo",
-=======
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          width: 200,
-                          child: Text(
-                            userEmail,
-                            style: const TextStyle(
-                              color: Color(0xFFC4C4C4),
-                              fontSize: 16,
-                              fontFamily: "Arimo",
-                            ),
-                            overflow: TextOverflow.ellipsis,
->>>>>>> 103ca37 (firestore admin side)
                           ),
                         ),
-                        if (userRole.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF9B5DE5).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFF9B5DE5).withOpacity(0.5),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              userRole == 'stationAdmin'
-                                  ? 'Station Admin'
-                                  : userRole == 'superAdmin'
-                                  ? 'Super Admin'
-                                  : 'User',
-                              style: const TextStyle(
-                                color: Color(0xFF9B5DE5),
-                                fontSize: 12,
-                                fontFamily: "Arimo",
-                                fontWeight: FontWeight.w600,
-                              ),
+                      ),
+
+                      if (userRole.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF9B5DE5).withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFF9B5DE5).withOpacity(0.5),
+                              width: 1,
                             ),
                           ),
-                        ],
+                          child: Text(
+                            userRole == 'stationAdmin'
+                                ? 'Station Admin'
+                                : userRole == 'superAdmin'
+                                ? 'Super Admin'
+                                : 'User',
+                            style: const TextStyle(
+                              color: Color(0xFF9B5DE5),
+                              fontSize: 12,
+                              fontFamily: "Arimo",
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -361,7 +338,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                     GestureDetector(
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (context) => VehicleDetailsScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => VehicleDetailsScreen(),
+                          ),
                         );
                       },
                       child: const Text(
@@ -386,11 +365,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                       opacity: animation,
                       child: ScaleTransition(scale: animation, child: child),
                     ),
-                child: vehicle == null
-                    ? _buildAddVehicleCard(context)
-                    : _buildStyledVehicleCard(vehicle),
+                child:
+                    vehicle == null
+                        ? _buildAddVehicleCard(context)
+                        : _buildStyledVehicleCard(vehicle),
               ),
-
 
               const SizedBox(height: 40),
 
@@ -435,7 +414,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
               const SizedBox(height: 24),
 
-              //  EV Service Centers Section 
+              //  EV Service Centers Section
               const Text(
                 "EV Service Centers",
                 style: TextStyle(
@@ -450,19 +429,26 @@ class _ProfileScreenState extends State<ProfileScreen>
               // Outer container (big box)
               Container(
                 width: 366.8,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1A1A1F),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: const Color(0xFF9B5DE5).withOpacity(0.3), // subtle purple border
+                    color: const Color(
+                      0xFF9B5DE5,
+                    ).withOpacity(0.3), // subtle purple border
                     width: 1.4,
                   ),
                 ),
                 child: Column(
                   children: List.generate(_serviceNames.length, (i) {
                     return Padding(
-                      padding: EdgeInsets.only(bottom: i == _serviceNames.length - 1 ? 0 : 10),
+                      padding: EdgeInsets.only(
+                        bottom: i == _serviceNames.length - 1 ? 0 : 10,
+                      ),
                       child: _buildServiceBox(
                         title: _serviceNames[i],
                         index: i,
@@ -708,10 +694,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 fontFamily: "Arimo",
               ),
             ),
-<<<<<<< HEAD
             const SizedBox(height: 4),
-=======
->>>>>>> 103ca37 (firestore admin side)
             const Spacer(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -730,167 +713,207 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   // Styled Vehicle Card
-// Styled Vehicle Card
-Widget _buildStyledVehicleCard(vehicle) {
-  return Container(
-    key: const ValueKey('vehicleCardStyled'),
-    width: 366.8,
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFF1A1A1F), // 0%
-          Color(0xFF252530), // 100%
+  // Styled Vehicle Card
+  Widget _buildStyledVehicleCard(vehicle) {
+    return Container(
+      key: const ValueKey('vehicleCardStyled'),
+      width: 366.8,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF1A1A1F), // 0%
+            Color(0xFF252530), // 100%
+          ],
+        ),
+        border: Border.all(
+          color: const Color(
+            0xFF00E5FF,
+          ).withOpacity(0.3), // Main outer border stroke 30%
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF00E5FF).withOpacity(0.25),
+            blurRadius: 15,
+            spreadRadius: 2,
+          ),
         ],
       ),
-      border: Border.all(
-        color: const Color(0xFF00E5FF).withOpacity(0.3), // Main outer border stroke 30%
-        width: 0.8,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF00E5FF).withOpacity(0.25),
-          blurRadius: 15,
-          spreadRadius: 2,
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Top Row: Glowing Car Icon + Make + >
-        Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: const Color(0xFF00E5FF).withOpacity(0.2),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00E5FF).withOpacity(0.4),
-                    blurRadius: 15,
-                    spreadRadius: 1,
-                  ),
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Row: Glowing Car Icon + Make + >
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00E5FF).withOpacity(0.2),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00E5FF).withOpacity(0.4),
+                      blurRadius: 15,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.directions_car,
+                  color: Colors.white,
+                  size: 28,
+                ),
               ),
-              child: const Icon(Icons.directions_car, color: Colors.white, size: 28),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                vehicle.make ?? "-",
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  vehicle.make ?? "-",
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white, size: 28),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Reg No Row
+          Row(
+            children: [
+              Text(
+                "Reg No.: ",
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 14,
+                ),
+              ),
+              Text(
+                vehicle.registrationNumber ?? "-",
+                style: const TextStyle(
+                  color: Colors.greenAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+
+          // Year Row
+          Row(
+            children: [
+              Text(
+                "Year: ",
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 14,
+                ),
+              ),
+              Text(
+                vehicle.year?.toString() ?? "-",
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 18,
                   fontWeight: FontWeight.bold,
+                  fontSize: 14,
                 ),
               ),
-            ),
-            const Icon(Icons.chevron_right, color: Colors.white, size: 28),
-          ],
-        ),
-        const SizedBox(height: 12),
+            ],
+          ),
+          const SizedBox(height: 12),
 
-        // Reg No Row
-        Row(
-          children: [
-            Text(
-              "Reg No.: ",
-              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
-            ),
-            Text(
-              vehicle.registrationNumber ?? "-",
-              style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-
-        // Year Row
-        Row(
-          children: [
-            Text(
-              "Year: ",
-              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
-            ),
-            Text(
-              vehicle.year?.toString() ?? "-",
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Bottom Stats: Battery & Range
-        Row(
-          children: [
-            // Battery Health Box
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                      color: const Color(0xFF4ADE80).withOpacity(0.2), width: 1.0), // border #4ADE80 20%
-                  borderRadius: BorderRadius.circular(16),
-                  color: const Color(0xFF4ADE80).withOpacity(0.1), // inner 10%
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Battery Health",
-                      style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "${vehicle.batteryEfficiency.toStringAsFixed(1)}%",
-                      style: const TextStyle(
-                          color: Colors.green, fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                  ],
+          // Bottom Stats: Battery & Range
+          Row(
+            children: [
+              // Battery Health Box
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: const Color(0xFF4ADE80).withOpacity(0.2),
+                      width: 1.0,
+                    ), // border #4ADE80 20%
+                    borderRadius: BorderRadius.circular(16),
+                    color: const Color(
+                      0xFF4ADE80,
+                    ).withOpacity(0.1), // inner 10%
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Battery Health",
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        "${vehicle.batteryEfficiency.toStringAsFixed(1)}%",
+                        style: const TextStyle(
+                          color: Colors.green,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
 
-            // Range Box
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                      color: const Color(0xFF00E5FF).withOpacity(0.2), width: 1.0), // border #00E5FF 20%
-                  borderRadius: BorderRadius.circular(16),
-                  color: const Color(0xFF00E5FF).withOpacity(0.1), // inner 10%
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Range",
-                      style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "${vehicle.currentRange} km",
-                      style: const TextStyle(
-                          color: Colors.blueAccent, fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                  ],
+              // Range Box
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: const Color(0xFF00E5FF).withOpacity(0.2),
+                      width: 1.0,
+                    ), // border #00E5FF 20%
+                    borderRadius: BorderRadius.circular(16),
+                    color: const Color(
+                      0xFF00E5FF,
+                    ).withOpacity(0.1), // inner 10%
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Range",
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        "${vehicle.currentRange} km",
+                        style: const TextStyle(
+                          color: Colors.blueAccent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   // Pulse Glow Effect
   Color _pulseColorAnimation() {
@@ -1042,10 +1065,7 @@ Widget _buildStyledVehicleCard(vehicle) {
   }
 
   // EV Service Box builder with expandable details
-  Widget _buildServiceBox({
-    required String title,
-    required int index,
-  }) {
+  Widget _buildServiceBox({required String title, required int index}) {
     bool isExpanded = selectedIndex == 100 + index;
 
     // Data per company
@@ -1108,9 +1128,10 @@ Widget _buildStyledVehicleCard(vehicle) {
       width: 365.2,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: isExpanded
-            ? const Color(0xFF2A2A2F) // highlighted color when expanded
-            : const Color(0xFF1A1A1F),
+        color:
+            isExpanded
+                ? const Color(0xFF2A2A2F) // highlighted color when expanded
+                : const Color(0xFF1A1A1F),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -1163,15 +1184,23 @@ Widget _buildStyledVehicleCard(vehicle) {
           AnimatedCrossFade(
             firstChild: const SizedBox.shrink(),
             secondChild: Padding(
-              padding: const EdgeInsets.only(top: 12, left: 8, right: 8, bottom: 4),
+              padding: const EdgeInsets.only(
+                top: 12,
+                left: 8,
+                right: 8,
+                bottom: 4,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Location row
                   Row(
                     children: [
-                      const Icon(Icons.location_on,
-                          color: Colors.blueAccent, size: 16),
+                      const Icon(
+                        Icons.location_on,
+                        color: Colors.blueAccent,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -1201,8 +1230,11 @@ Widget _buildStyledVehicleCard(vehicle) {
                   // Phone row
                   Row(
                     children: [
-                      const Icon(Icons.phone,
-                          color: Colors.greenAccent, size: 15),
+                      const Icon(
+                        Icons.phone,
+                        color: Colors.greenAccent,
+                        size: 15,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -1222,8 +1254,11 @@ Widget _buildStyledVehicleCard(vehicle) {
                     onTap: () => _launchURL(info["url"]!),
                     child: Row(
                       children: [
-                        const Icon(Icons.open_in_new,
-                            color: Color(0xFF9B5DE5), size: 15),
+                        const Icon(
+                          Icons.open_in_new,
+                          color: Color(0xFF9B5DE5),
+                          size: 15,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1242,7 +1277,9 @@ Widget _buildStyledVehicleCard(vehicle) {
               ),
             ),
             crossFadeState:
-                isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                isExpanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
             duration: const Duration(milliseconds: 400),
           ),
         ],

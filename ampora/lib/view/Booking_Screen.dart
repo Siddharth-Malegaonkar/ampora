@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:ampora/view/EVChargingGuide_Screen.dart';
-
+import 'package:intl/intl.dart';
 
 class BookingScreen extends StatefulWidget {
   final Station station;
@@ -35,10 +35,10 @@ class _BookingScreenState extends State<BookingScreen> {
   String duration = "--";
   StationController stationController = StationController();
 
-  String selectedChargingType = "AC Slow (Level 1/2)";
-  String selectedConnector = "Type 2 (Mennekes)";
+  String selectedChargingType = "AC Fast";
+  String selectedConnector = "Bhart AC001";
+  UserController _userController = UserController();
 
-  final List<String> dates = ["Today", "Tomorrow", "Oct 08", "Oct 09"];
   final List<Map<String, dynamic>> timeSlots = [
     {"time": "09:00 AM", "available": true},
     {"time": "10:00 AM", "available": true},
@@ -53,11 +53,33 @@ class _BookingScreenState extends State<BookingScreen> {
     {"time": "07:00 PM", "available": false},
     {"time": "08:00 PM", "available": true},
   ];
+  List<String> dates = [];
+
+  void generateDates() {
+    final now = DateTime.now();
+    final dateFormat = DateFormat('dd MMM'); // e.g., 28 Oct
+    dates = List.generate(
+      7, // next 7 days
+      (index) => dateFormat.format(now.add(Duration(days: index))),
+    );
+    selectedDate = dates.first;
+  }
+
+  int coins = 0;
 
   @override
   void initState() {
     super.initState();
     _loadDistance();
+    generateDates();
+    getData();
+  }
+
+  getData() async {
+    await _userController.getSharedPrefData();
+    setState(() {
+      coins = _userController.coins;
+    });
   }
 
   Future<void> _loadDistance() async {
@@ -216,20 +238,37 @@ class _BookingScreenState extends State<BookingScreen> {
 
   // Payment Confirmation Dialog
   Widget _buildPaymentConfirmationDialog() {
-    final finalTotal = calculateTotal();
-    final coinsEarned = (finalTotal * 0.05).floor(); // bonus coins 5%
-    final walletBalance = 2450; // replace with actual from userController
-    final walletDeduction =
+    final finalTotal = calculateTotal(); // total in ₹
+    const double coinConversionRate = 1; // 1 coin = ₹1 (change later if needed)
+    final coinsEarned = (finalTotal * 0.05).floor(); // 5% bonus coins
+
+    // Assume you fetch wallet balance (in coins) dynamically from userController later
+    final walletBalanceCoins = 2450.0; // example only
+
+    // Calculate coins required for this booking
+    final requiredCoins = finalTotal / coinConversionRate;
+
+    // Deduct only the coins needed for the booking, not the full balance
+    final walletDeductionCoins =
         paymentMethod == "wallet"
-            ? (finalTotal <= walletBalance ? finalTotal : walletBalance)
+            ? (requiredCoins <= walletBalanceCoins
+                ? requiredCoins
+                : walletBalanceCoins)
             : 0;
-    final amountToPay = paymentMethod == "wallet" ? 0 : finalTotal;
+
+    // If wallet covers full cost, no cash payment
+    final amountToPay =
+        paymentMethod == "wallet"
+            ? (requiredCoins <= walletBalanceCoins
+                ? 0
+                : (finalTotal - (walletBalanceCoins * coinConversionRate)))
+            : finalTotal;
 
     return AlertDialog(
-      backgroundColor: Color(0xFF1A1A1F),
+      backgroundColor: const Color(0xFF1A1A1F),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
-        children: [
+        children: const [
           Icon(Icons.payment, color: Color(0xFF9B5DE5)),
           SizedBox(width: 10),
           Text("Confirm Payment", style: TextStyle(color: Colors.white)),
@@ -239,33 +278,43 @@ class _BookingScreenState extends State<BookingScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Booking Summary:", style: TextStyle(color: Colors.white70)),
-          SizedBox(height: 10),
+          const Text(
+            "Booking Summary:",
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 10),
+
+          // TOTAL AMOUNT (always ₹)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Total Amount:", style: TextStyle(color: Colors.white70)),
+              const Text(
+                "Total Amount:",
+                style: TextStyle(color: Colors.white70),
+              ),
               Text(
                 "₹$finalTotal",
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF9B5DE5),
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          if (walletDeduction > 0) ...[
-            SizedBox(height: 5),
+
+          // WALLET DEDUCTION (only if using wallet)
+          if (paymentMethod == "wallet") ...[
+            const SizedBox(height: 5),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   "Wallet Deduction:",
                   style: TextStyle(color: Colors.white70),
                 ),
                 Text(
-                  "-₹$walletDeduction",
-                  style: TextStyle(
+                  "-${walletDeductionCoins.toStringAsFixed(0)} Coins",
+                  style: const TextStyle(
                     color: Colors.amber,
                     fontWeight: FontWeight.bold,
                   ),
@@ -273,14 +322,24 @@ class _BookingScreenState extends State<BookingScreen> {
               ],
             ),
           ],
-          SizedBox(height: 5),
+
+          const SizedBox(height: 5),
+
+          // AMOUNT TO PAY (if any)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Amount to Pay:", style: TextStyle(color: Colors.white70)),
+              const Text(
+                "Amount to Pay:",
+                style: TextStyle(color: Colors.white70),
+              ),
               Text(
-                "₹$amountToPay",
-                style: TextStyle(
+                paymentMethod == "wallet"
+                    ? (amountToPay == 0
+                        ? "0 Coins"
+                        : "₹${amountToPay.toStringAsFixed(0)}")
+                    : "₹$finalTotal",
+                style: const TextStyle(
                   color: Color(0xFF9B5DE5),
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -288,23 +347,27 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
             ],
           ),
-          SizedBox(height: 10),
-          Divider(color: Colors.white24),
-          SizedBox(height: 10),
+
+          const SizedBox(height: 10),
+          const Divider(color: Colors.white24),
+          const SizedBox(height: 10),
+
           Container(
-            padding: EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Color(0xFF9B5DE5).withOpacity(0.1),
+              color: const Color(0xFF9B5DE5).withOpacity(0.1),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Color(0xFF9B5DE5).withOpacity(0.3)),
+              border: Border.all(
+                color: const Color(0xFF9B5DE5).withOpacity(0.3),
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.stars, color: Colors.amber, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.stars, color: Colors.amber, size: 20),
+                const SizedBox(width: 8),
                 Text(
                   "You'll earn $coinsEarned bonus coins!",
-                  style: TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ],
             ),
@@ -314,17 +377,20 @@ class _BookingScreenState extends State<BookingScreen> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: Text("Cancel", style: TextStyle(color: Colors.white70)),
+          child: const Text("Cancel", style: TextStyle(color: Colors.white70)),
         ),
         ElevatedButton(
           onPressed: () => Navigator.pop(context, true),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Color(0xFF9B5DE5),
+            backgroundColor: const Color(0xFF9B5DE5),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          child: Text("Confirm & Pay", style: TextStyle(color: Colors.white)),
+          child: const Text(
+            "Confirm & Pay",
+            style: TextStyle(color: Colors.white),
+          ),
         ),
       ],
     );
@@ -530,27 +596,36 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               SizedBox(height: 16),
 
-              //ev charging guide 
+              //ev charging guide
               Center(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1A1A1F),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   ),
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => EVChargingGuideScreen()),
+                      MaterialPageRoute(
+                        builder: (context) => EVChargingGuideScreen(),
+                      ),
                     );
                   },
                   child: const Text(
                     "Don't know which type?",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-
 
               // Estimated Charge
               Text(
@@ -568,8 +643,8 @@ class _BookingScreenState extends State<BookingScreen> {
                     onPressed:
                         () => setState(
                           () =>
-                              estimatedCharge = (estimatedCharge - 5).clamp(
-                                5,
+                              estimatedCharge = (estimatedCharge - 1).clamp(
+                                1,
                                 100,
                               ),
                         ),
@@ -598,8 +673,8 @@ class _BookingScreenState extends State<BookingScreen> {
                     onPressed:
                         () => setState(
                           () =>
-                              estimatedCharge = (estimatedCharge + 5).clamp(
-                                5,
+                              estimatedCharge = (estimatedCharge + 1).clamp(
+                                1,
                                 100,
                               ),
                         ),
@@ -632,7 +707,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   SizedBox(height: 8),
                   paymentOption(
                     "AMPORA Wallet",
-                    "Balance: ₹2,450",
+                    "Balance: $coins",
                     "wallet",
                     Colors.cyan,
                     Icons.account_balance_wallet,

@@ -1,4 +1,8 @@
+import 'dart:developer';
+
 import 'package:ampora/modal/VehicleDetailsModal.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class VehicleProvider extends ChangeNotifier {
@@ -53,5 +57,38 @@ class VehicleProvider extends ChangeNotifier {
     }
 
     _vehicle!.batteryEfficiency = efficiency;
+  }
+
+  Future<Vehicle?> fetchVehicle() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    log("$user");
+
+    log("${user.uid}");
+
+    final doc =
+        await FirebaseFirestore.instance
+            .collection('vehicles')
+            .doc(user.uid)
+            .get();
+
+    if (!doc.exists) return null;
+
+    final data = doc.data()!;
+    return Vehicle(
+      make: data['make'],
+      model: data['model'],
+      year: data['year'],
+      vehicletype: data['vehicletype'],
+      batteryCapacity: data['batteryCapacity'],
+      originalRange: data['originalRange'],
+      currentRange: data['currentRange'],
+      batteryAge: data['batteryAge'],
+      chargingCycles: data['chargingCycles'],
+      batterySwaps: data['batterySwaps'],
+      chargingType: data['chargingType'],
+      registrationNumber: data['registrationNumber'],
+      batteryEfficiency: data['batteryEfficiency'].toDouble(),
+    );
   }
 }

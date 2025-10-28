@@ -28,6 +28,22 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
 
   String selectedDate = "Today";
   String? selectedSlot;
+  int coins = 0;
+  UserController userController = UserController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    getData();
+  }
+
+  getData() async {
+    await userController.getSharedPrefData();
+    setState(() {
+      coins = userController.coins;
+    });
+  }
 
   final List<String> dates = ["Today", "Tomorrow", "Oct 08", "Oct 09"];
   final List<Map<String, dynamic>> timeSlots = [
@@ -50,7 +66,6 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
 
   double get selectedPrice => selectedBattery?.swapPrice ?? 0;
 
-  // New: Handle Confirm Booking with Firebase
   void handleConfirmBooking() async {
     // Validate selections
     if (selectedBattery == null) {
@@ -202,22 +217,38 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
     }
   }
 
-  // Payment Confirmation Dialog
   Widget _buildPaymentConfirmationDialog() {
-    final finalTotal = selectedPrice.toInt();
-    final coinsEarned = (finalTotal * 0.05).floor();
-    final walletBalance = 2450; // replace with actual from userController
-    final walletDeduction =
+    final finalTotal = selectedPrice.toInt(); // total in ₹
+    const double coinConversionRate = 1; // 1 coin = ₹1 (change later if needed)
+    final coinsEarned = (finalTotal * 0.05).floor(); // 5% bonus coins
+
+    // Assume you fetch wallet balance (in coins) dynamically from userController later
+    final walletBalanceCoins = 2450.0; // example only
+
+    // Calculate coins required for this booking
+    final requiredCoins = finalTotal / coinConversionRate;
+
+    // Deduct only the coins needed for the booking, not the full balance
+    final walletDeductionCoins =
         paymentMethod == "wallet"
-            ? (finalTotal <= walletBalance ? finalTotal : walletBalance)
+            ? (requiredCoins <= walletBalanceCoins
+                ? requiredCoins
+                : walletBalanceCoins)
             : 0;
-    final amountToPay = paymentMethod == "wallet" ? 0 : finalTotal;
+
+    // If wallet covers full cost, no cash payment
+    final amountToPay =
+        paymentMethod == "wallet"
+            ? (requiredCoins <= walletBalanceCoins
+                ? 0
+                : (finalTotal - (walletBalanceCoins * coinConversionRate)))
+            : finalTotal;
 
     return AlertDialog(
       backgroundColor: const Color(0xFF1A1A1F),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Row(
-        children: [
+      title: Row(
+        children: const [
           Icon(Icons.payment, color: Color(0xFF9B5DE5)),
           SizedBox(width: 10),
           Text("Confirm Payment", style: TextStyle(color: Colors.white)),
@@ -232,6 +263,8 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
             style: TextStyle(color: Colors.white70),
           ),
           const SizedBox(height: 10),
+
+          // TOTAL AMOUNT (always ₹)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -248,7 +281,9 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
               ),
             ],
           ),
-          if (walletDeduction > 0) ...[
+
+          // WALLET DEDUCTION (only if using wallet)
+          if (paymentMethod == "wallet") ...[
             const SizedBox(height: 5),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -258,7 +293,7 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
                   style: TextStyle(color: Colors.white70),
                 ),
                 Text(
-                  "-₹$walletDeduction",
+                  "-${walletDeductionCoins.toStringAsFixed(0)} Coins",
                   style: const TextStyle(
                     color: Colors.amber,
                     fontWeight: FontWeight.bold,
@@ -267,7 +302,10 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
               ],
             ),
           ],
+
           const SizedBox(height: 5),
+
+          // AMOUNT TO PAY (if any)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -276,7 +314,11 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
                 style: TextStyle(color: Colors.white70),
               ),
               Text(
-                "₹$amountToPay",
+                paymentMethod == "wallet"
+                    ? (amountToPay == 0
+                        ? "0 Coins"
+                        : "₹${amountToPay.toStringAsFixed(0)}")
+                    : "₹$finalTotal",
                 style: const TextStyle(
                   color: Color(0xFF9B5DE5),
                   fontWeight: FontWeight.bold,
@@ -285,9 +327,11 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
               ),
             ],
           ),
+
           const SizedBox(height: 10),
           const Divider(color: Colors.white24),
           const SizedBox(height: 10),
+
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -331,6 +375,136 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
       ],
     );
   }
+
+  // Payment Confirmation Dialog
+  // Widget _buildPaymentConfirmationDialog() {
+  //   final finalTotal = selectedPrice.toInt();
+  //   final coinsEarned = (finalTotal * 0.05).floor();
+  //   final walletBalance = 2450; // replace with actual from userController
+  //   final walletDeduction =
+  //       paymentMethod == "wallet"
+  //           ? (finalTotal <= walletBalance ? finalTotal : walletBalance)
+  //           : 0;
+  //   final amountToPay = paymentMethod == "wallet" ? 0 : finalTotal;
+
+  //   return AlertDialog(
+  //     backgroundColor: const Color(0xFF1A1A1F),
+  //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+  //     title: const Row(
+  //       children: [
+  //         Icon(Icons.payment, color: Color(0xFF9B5DE5)),
+  //         SizedBox(width: 10),
+  //         Text("Confirm Payment", style: TextStyle(color: Colors.white)),
+  //       ],
+  //     ),
+  //     content: Column(
+  //       mainAxisSize: MainAxisSize.min,
+  //       crossAxisAlignment: CrossAxisAlignment.start,
+  //       children: [
+  //         const Text(
+  //           "Booking Summary:",
+  //           style: TextStyle(color: Colors.white70),
+  //         ),
+  //         const SizedBox(height: 10),
+  //         Row(
+  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //           children: [
+  //             const Text(
+  //               "Total Amount:",
+  //               style: TextStyle(color: Colors.white70),
+  //             ),
+  //             Text(
+  //               "₹$finalTotal",
+  //               style: const TextStyle(
+  //                 color: Color(0xFF9B5DE5),
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //         if (walletDeduction > 0) ...[
+  //           const SizedBox(height: 5),
+  //           Row(
+  //             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //             children: [
+  //               const Text(
+  //                 "Wallet Deduction:",
+  //                 style: TextStyle(color: Colors.white70),
+  //               ),
+  //               Text(
+  //                 "-₹$walletDeduction",
+  //                 style: const TextStyle(
+  //                   color: Colors.amber,
+  //                   fontWeight: FontWeight.bold,
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //         ],
+  //         const SizedBox(height: 5),
+  //         Row(
+  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //           children: [
+  //             const Text(
+  //               "Amount to Pay:",
+  //               style: TextStyle(color: Colors.white70),
+  //             ),
+  //             Text(
+  //               "₹$amountToPay",
+  //               style: const TextStyle(
+  //                 color: Color(0xFF9B5DE5),
+  //                 fontWeight: FontWeight.bold,
+  //                 fontSize: 18,
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //         const SizedBox(height: 10),
+  //         const Divider(color: Colors.white24),
+  //         const SizedBox(height: 10),
+  //         Container(
+  //           padding: const EdgeInsets.all(12),
+  //           decoration: BoxDecoration(
+  //             color: const Color(0xFF9B5DE5).withOpacity(0.1),
+  //             borderRadius: BorderRadius.circular(12),
+  //             border: Border.all(
+  //               color: const Color(0xFF9B5DE5).withOpacity(0.3),
+  //             ),
+  //           ),
+  //           child: Row(
+  //             children: [
+  //               const Icon(Icons.stars, color: Colors.amber, size: 20),
+  //               const SizedBox(width: 8),
+  //               Text(
+  //                 "You'll earn $coinsEarned bonus coins!",
+  //                 style: const TextStyle(color: Colors.white),
+  //               ),
+  //             ],
+  //           ),
+  //         ),
+  //       ],
+  //     ),
+  //     actions: [
+  //       TextButton(
+  //         onPressed: () => Navigator.pop(context, false),
+  //         child: const Text("Cancel", style: TextStyle(color: Colors.white70)),
+  //       ),
+  //       ElevatedButton(
+  //         onPressed: () => Navigator.pop(context, true),
+  //         style: ElevatedButton.styleFrom(
+  //           backgroundColor: const Color(0xFF9B5DE5),
+  //           shape: RoundedRectangleBorder(
+  //             borderRadius: BorderRadius.circular(12),
+  //           ),
+  //         ),
+  //         child: const Text(
+  //           "Confirm & Pay",
+  //           style: TextStyle(color: Colors.white),
+  //         ),
+  //       ),
+  //     ],
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +756,7 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
               const SizedBox(height: 10),
               paymentOption(
                 "AMPORA Wallet",
-                "Balance: ₹2,450",
+                "Balance: $coins",
                 "wallet",
                 Colors.cyan,
                 Icons.account_balance_wallet,

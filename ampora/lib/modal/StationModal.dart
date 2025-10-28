@@ -57,7 +57,12 @@ class Station {
     if (openingTime == null || closingTime == null) return true;
     final now = DateTime.now();
     final current = now.hour * 100 + now.minute;
-    return current >= openingTime! && current < closingTime!;
+
+    if (closingTime! > openingTime!) {
+      return current >= openingTime! && current < closingTime!;
+    } else {
+      return current >= openingTime! || current < closingTime!;
+    }
   }
 
   String formatTime(int time) {

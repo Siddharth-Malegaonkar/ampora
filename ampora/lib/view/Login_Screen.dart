@@ -1,21 +1,15 @@
 import 'dart:developer';
-
-import 'package:ampora/controller/Station_Controller.dart';
+import 'dart:ui';
 import 'package:ampora/controller/User_Controller.dart';
-import 'package:ampora/modal/StationModal.dart';
 import 'package:ampora/view/AddStation_Screen.dart';
 import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:ampora/view/Signup_Screen.dart';
 import 'package:ampora/view/StationAdmin_Screen.dart';
 import 'package:ampora/view/SuperAdmin_Screen.dart';
 import 'package:ampora/view/custom_snackbar.dart';
-import 'package:ampora/view/home_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-import 'dart:ui';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
@@ -31,13 +25,219 @@ class _LoginPageState extends State<LoginPage> {
   UserController userController = UserController();
 
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   bool obscurePassword = true;
   bool rememberMe = false;
+  bool _isLoading = false;
 
   // Focus states
   bool emailFocused = false;
   bool passwordFocused = false;
+
+  // Super Admin Email (Fixed)
+  static const String SUPER_ADMIN_EMAIL = "superadmin@gmail.com";
+
+  /// Handle Login with Role-Based Navigation
+  Future<void> handleLogin() async {
+    if (emailController.text.trim().isEmpty ||
+        passwordController.text.trim().isEmpty) {
+      CustomSnackbar.show(
+        context,
+        "Please enter email and password",
+        isSuccess: false,
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      // Sign in with Firebase Auth
+      UserCredential userCredential = await _firebaseAuth
+          .signInWithEmailAndPassword(
+            email: emailController.text.trim().toLowerCase(),
+            password: passwordController.text.trim(),
+          );
+
+      final String userId = userCredential.user!.uid;
+      final String userEmail = userCredential.user!.email!.toLowerCase();
+
+      // Check if Super Admin
+      if (userEmail == SUPER_ADMIN_EMAIL) {
+        await _navigateToSuperAdmin(userId, userEmail);
+        return;
+      }
+
+      // Get user role from Firestore
+      DocumentSnapshot userDoc =
+          await _firestore.collection('users').doc(userId).get();
+
+      if (!userDoc.exists) {
+        // User document doesn't exist - might be a new station admin
+        // Check in StationDetails collection
+        QuerySnapshot stationQuery =
+            await _firestore
+                .collection('StationDetails')
+                .where('adminEmail', isEqualTo: userEmail)
+                .limit(1)
+                .get();
+
+        if (stationQuery.docs.isNotEmpty) {
+          // This is a station admin
+          await _navigateToStationAdmin(
+            userId,
+            userEmail,
+            stationQuery.docs.first.id,
+          );
+        } else {
+          // Unknown user
+          await _firebaseAuth.signOut();
+          CustomSnackbar.show(
+            context,
+            "User not found in database",
+            isSuccess: false,
+          );
+        }
+        return;
+      }
+
+      // Get user role
+      Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
+      String role = userData['role'] ?? 'user';
+
+      // Navigate based on role
+      if (role == 'stationAdmin') {
+        // Find the station for this admin
+        QuerySnapshot stationQuery =
+            await _firestore
+                .collection('StationDetails')
+                .where('adminEmail', isEqualTo: userEmail)
+                .limit(1)
+                .get();
+
+        if (stationQuery.docs.isNotEmpty) {
+          await _navigateToStationAdmin(
+            userId,
+            userEmail,
+            stationQuery.docs.first.id,
+          );
+        } else {
+          CustomSnackbar.show(
+            context,
+            "No station found for this admin",
+            isSuccess: false,
+          );
+        }
+      } else {
+        // Regular user
+        await _navigateToUserHome(userId, userData);
+      }
+    } on FirebaseAuthException catch (error) {
+      setState(() => _isLoading = false);
+      String errorMessage = "Login failed";
+
+      switch (error.code) {
+        case 'user-not-found':
+          errorMessage = "No user found with this email";
+          break;
+        case 'wrong-password':
+          errorMessage = "Incorrect password";
+          break;
+        case 'invalid-email':
+          errorMessage = "Invalid email address";
+          break;
+        case 'user-disabled':
+          errorMessage = "This account has been disabled";
+          break;
+        default:
+          errorMessage = error.message ?? "Login failed";
+      }
+
+      CustomSnackbar.show(context, errorMessage, isSuccess: false);
+    } catch (e) {
+      setState(() => _isLoading = false);
+      CustomSnackbar.show(context, "An error occurred: $e", isSuccess: false);
+      log("Login error: $e");
+    }
+  }
+
+  /// Navigate to Super Admin Screen
+  Future<void> _navigateToSuperAdmin(String userId, String email) async {
+    // Save to SharedPreferences
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('uid', userId);
+    await prefs.setString('email', email);
+    await prefs.setString('role', 'superAdmin');
+    await prefs.setBool('loginFlag', true);
+
+    setState(() => _isLoading = false);
+
+    CustomSnackbar.show(context, "Welcome Super Admin! 👑", isSuccess: true);
+
+    emailController.clear();
+    passwordController.clear();
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const SuperAdminStationScreen()),
+    );
+  }
+
+  /// Navigate to Station Admin Screen
+  Future<void> _navigateToStationAdmin(
+    String userId,
+    String email,
+    String stationId,
+  ) async {
+    // Save to SharedPreferences
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('uid', userId);
+    await prefs.setString('email', email);
+    await prefs.setString('role', 'stationAdmin');
+    await prefs.setString('stationId', stationId);
+    await prefs.setBool('loginFlag', true);
+
+    setState(() => _isLoading = false);
+
+    CustomSnackbar.show(context, "Welcome Station Admin! 🔌", isSuccess: true);
+
+    emailController.clear();
+    passwordController.clear();
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const StationAdminScreen()),
+    );
+  }
+
+  /// Navigate to Regular User Home
+  Future<void> _navigateToUserHome(
+    String userId,
+    Map<String, dynamic> userData,
+  ) async {
+    // Save to SharedPreferences
+    await userController.setSharedPrefData({
+      'uid': userId,
+      'first_name': userData['first_name'] ?? userData['firstName'] ?? '',
+      'last_name': userData['last_name'] ?? userData['lastName'] ?? '',
+      'email': userData['email'] ?? '',
+      'role': userData['role'] ?? 'user',
+      'loginFlag': true,
+      'sessions': userData['sessions'] ?? 0,
+      'swaps': userData['swaps'] ?? 0,
+      'coins': userData['coins'] ?? 0,
+    });
+
+    setState(() => _isLoading = false);
+
+    CustomSnackbar.show(context, "Welcome back! ⚡", isSuccess: true);
+
+    emailController.clear();
+    passwordController.clear();
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const BottomnavigationScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +249,7 @@ class _LoginPageState extends State<LoginPage> {
           // Solid BG
           Container(decoration: const BoxDecoration(color: Color(0xFF0C0C0E))),
 
-          //  Blurred Gradient Circle
+          // Blurred Gradient Circle
           Center(
             child: Container(
               width: 500,
@@ -72,13 +272,13 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
 
-          //Main Content
+          // Main Content
           Positioned(
             top: 100,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                //  Logo
+                // Logo
                 Container(
                   width: 96,
                   height: 96,
@@ -139,7 +339,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 SizedBox(height: 30),
 
-                //  Email Label
+                // Email Label
                 SizedBox(
                   width: 340,
                   child: const Align(
@@ -157,7 +357,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 4),
 
-                //  Email TextField
+                // Email TextField
                 Focus(
                   onFocusChange: (hasFocus) {
                     setState(() {
@@ -196,6 +396,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: TextField(
                       style: TextStyle(color: Colors.white, fontSize: 14),
                       controller: emailController,
+                      keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
                         prefixIcon: Icon(
                           Icons.email_outlined,
@@ -234,7 +435,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 4),
 
-                //Password TextField
+                // Password TextField
                 Focus(
                   onFocusChange: (hasFocus) {
                     setState(() {
@@ -342,7 +543,9 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                       ),
                       GestureDetector(
-                        onTap: () {},
+                        onTap: () {
+                          // TODO: Implement forgot password
+                        },
                         child: Text(
                           "Forgot Password?",
                           style: TextStyle(
@@ -359,307 +562,9 @@ class _LoginPageState extends State<LoginPage> {
 
                 const SizedBox(height: 20),
 
-                //Sign In Button
+                // Sign In Button
                 GestureDetector(
-                  onTap: () async {
-<<<<<<< HEAD
-                    if (emailController.text.trim().isNotEmpty &&
-                        passwordController.text.trim().isNotEmpty) {
-                      try {
-                        UserCredential userCredentialObj =
-                            await _firebaseAuth.signInWithEmailAndPassword(
-                          email: emailController.text,
-                          password: passwordController.text,
-                        );
-
-                        CustomSnackbar.show(context, "Login Successful", isSuccess: true);
-
-                        emailController.clear();
-                        passwordController.clear();
-
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const BottomnavigationScreen()),
-                        );
-                      } on FirebaseAuthException catch (error) {
-                        CustomSnackbar.show(context, error.message ?? "Login failed", isSuccess: false);
-                      }
-                    } else {
-                      CustomSnackbar.show(context, "Enter Valid Data.", isSuccess: false);
-                    }
-                  },
-
-=======
-                    if (emailController.text.trim().isEmpty ||
-                        passwordController.text.trim().isEmpty) {
-                      CustomSnackbar().showCustomSnackbar(
-                        context,
-                        "Enter Valid Data.",
-                        bgColor: Colors.red,
-                      );
-                      return;
-                    }
-
-                    try {
-                      final email = emailController.text.trim();
-                      final password = passwordController.text.trim();
-
-                      UserCredential userCredential = await _firebaseAuth
-                          .signInWithEmailAndPassword(
-                            email: email,
-                            password: password,
-                          );
-
-                      const superAdminEmail = "superadmin@gmail.com";
-
-                      if (email == superAdminEmail) {
-                        // Save super admin data
-                        await userController.setSharedPrefData({
-                          'uid': userCredential.user!.uid,
-                          'email': email,
-                          'role': 'superAdmin',
-                          'loginFlag': true,
-                          'first_name': 'Super',
-                          'last_name': 'Admin',
-                          'sessions': 0,
-                          'swaps': 0,
-                          'coins': 0,
-                        });
-
-                        CustomSnackbar().showCustomSnackbar(
-                          context,
-                          "Login Successful",
-                          bgColor: Colors.green,
-                        );
-
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => SuperAdminStationScreen(),
-                          ),
-                        );
-                      } else {
-                        // Fetch user data from Firestore
-                        DocumentSnapshot userDoc =
-                            await FirebaseFirestore.instance
-                                .collection('users')
-                                .doc(userCredential.user!.uid)
-                                .get();
-
-                        Map<String, dynamic>? data =
-                            userDoc.data() as Map<String, dynamic>?;
-
-                        String role = data?['role']?.toString() ?? 'normal';
-                        String firstName =
-                            data?['first_name']?.toString() ?? '';
-                        String lastName = data?['last_name']?.toString() ?? '';
-                        String userEmail =
-                            data?['email']?.toString().toLowerCase() ?? email;
-                        int sessions = data?['sessions'] ?? 0;
-                        int swaps = data?['swaps'] ?? 0;
-                        int coins = data?['coins'] ?? 0;
-
-                        // Save complete user data
-                        await userController.setSharedPrefData({
-                          'uid': userCredential.user!.uid,
-                          'first_name': firstName,
-                          'last_name': lastName,
-                          'email': userEmail,
-                          'role': role,
-                          'loginFlag': true,
-                          'sessions': sessions,
-                          'swaps': swaps,
-                          'coins': coins,
-                        });
-
-                        CustomSnackbar().showCustomSnackbar(
-                          context,
-                          "Login Successful",
-                          bgColor: Colors.green,
-                        );
-
-                        if (role == 'stationAdmin') {
-                          Navigator.of(context).pushReplacement(
-                            MaterialPageRoute(
-                              builder: (_) => StationAdminScreen(),
-                            ),
-                          );
-                        } else {
-                          Navigator.of(context).pushReplacement(
-                            MaterialPageRoute(
-                              builder: (_) => BottomnavigationScreen(),
-                            ),
-                          );
-                        }
-                      }
-                    } on FirebaseAuthException catch (e) {
-                      CustomSnackbar().showCustomSnackbar(
-                        context,
-                        e.message ?? "Login Failed",
-                        bgColor: Colors.red,
-                      );
-                    } catch (e) {
-                      print("Error: $e");
-                      CustomSnackbar().showCustomSnackbar(
-                        context,
-                        "An error occurred during login",
-                        bgColor: Colors.red,
-                      );
-                    }
-                  },
-                  // onTap: () async {
-                  //   if (emailController.text.trim().isEmpty ||
-                  //       passwordController.text.trim().isEmpty) {
-                  //     CustomSnackbar().showCustomSnackbar(
-                  //       context,
-                  //       "Enter Valid Data.",
-                  //       bgColor: Colors.red,
-                  //     );
-                  //     return;
-                  //   }
-
-                  //   try {
-                  //     final email = emailController.text.trim();
-                  //     final password = passwordController.text.trim();
-
-                  //     UserCredential userCredential = await _firebaseAuth
-                  //         .signInWithEmailAndPassword(
-                  //           email: email,
-                  //           password: password,
-                  //         );
-                  //     DocumentSnapshot userDoc =
-                  //         await FirebaseFirestore.instance
-                  //             .collection('users')
-                  //             .doc(userCredential.user!.uid)
-                  //             .get();
-
-                  //     // Prepare data to save locally
-                  //     Map<String, dynamic> userData = {
-                  //       'uid': userCredential.user!.uid,
-                  //       'first_name': userDoc['first_name'] ?? '',
-                  //       'last_name': userDoc['last_name'] ?? '',
-                  //       'email': userDoc['email'] ?? email,
-                  //       'role': userDoc['role'] ?? 'normal',
-                  //       'loginFlag': true,
-                  //     };
-
-                  //     // Save in SharedPreferences
-                  //     await userController.setSharedPrefData(userData);
-
-                  //     // Show success snackbar
-                  //     CustomSnackbar().showCustomSnackbar(
-                  //       context,
-                  //       "Login Successful",
-                  //       bgColor: Colors.green,
-                  //     );
-
-                  //     // Save login details in shared preferences
-                  //     userController.setSharedPrefData({
-                  //       'email': email,
-                  //       'password': password,
-                  //       'loginFlag': true,
-                  //     });
-
-                  //     const superAdminEmail = "superadmin@gmail.com";
-
-                  //     if (email == superAdminEmail) {
-                  //       // Navigate to superadmin screen
-                  //       Navigator.of(context).pushReplacement(
-                  //         MaterialPageRoute(
-                  //           builder: (_) => SuperAdminStationScreen(),
-                  //         ),
-                  //       );
-                  //     } else {
-                  //       // Fetch role from Firestore
-                  //       DocumentSnapshot userDoc =
-                  //           await FirebaseFirestore.instance
-                  //               .collection('users')
-                  //               .doc(userCredential.user!.uid)
-                  //               .get();
-
-                  //       String role = userDoc['role'] ?? 'normal';
-
-                  //       if (role == 'stationAdmin') {
-                  //         Navigator.of(context).pushReplacement(
-                  //           MaterialPageRoute(
-                  //             builder: (_) => StationAdminScreen(),
-                  //           ),
-                  //         );
-                  //       } else {
-                  //         Navigator.of(context).pushReplacement(
-                  //           MaterialPageRoute(
-                  //             builder: (_) => BottomnavigationScreen(),
-                  //           ),
-                  //         );
-                  //       }
-                  //     }
-                  //   } on FirebaseAuthException catch (e) {
-                  //     CustomSnackbar().showCustomSnackbar(
-                  //       context,
-                  //       e.message ?? "Login Failed",
-                  //       bgColor: Colors.red,
-                  //     );
-                  //   }
-                  // },
-
-                  // onTap: () async {
-                  //   if (emailController.text.trim().isNotEmpty &&
-                  //       passwordController.text.trim().isNotEmpty) {
-                  //     try {
-                  //       final email = emailController.text.trim(); // save email
-                  //       final password = passwordController.text.trim();
-
-                  //       UserCredential userCredentialObj = await _firebaseAuth
-                  //           .signInWithEmailAndPassword(
-                  //             email: email,
-                  //             password: password,
-                  //           );
-
-                  //       CustomSnackbar().showCustomSnackbar(
-                  //         context,
-                  //         "Login Successful",
-                  //         bgColor: Colors.green,
-                  //       );
-
-                  //       Map<String, dynamic> data = {
-                  //         'email': email,
-                  //         'password': password,
-                  //         'loginFlag': true,
-                  //       };
-                  //       userController.setSharedPrefData(data);
-
-                  //       // ===== Check for Super Admin Email =====
-                  //       const superAdminEmail =
-                  //           "superadmin@gmail.com"; // your super admin email
-                  //       if (userCredentialObj.user!.email == superAdminEmail) {
-
-                  //         Navigator.of(context).pushReplacement(
-                  //           MaterialPageRoute(
-                  //             builder: (_) => SuperAdminStationScreen(),
-                  //           ),
-                  //         );
-                  //       } else {
-                  //         // Normal user navigation
-                  //         Navigator.of(context).pushReplacement(
-                  //           MaterialPageRoute(
-                  //             builder: (_) => const BottomnavigationScreen(),
-                  //           ),
-                  //         );
-                  //       }
-                  //     } on FirebaseAuthException catch (error) {
-                  //       CustomSnackbar().showCustomSnackbar(
-                  //         context,
-                  //         error.message!,
-                  //         bgColor: Colors.red,
-                  //       );
-                  //     }
-                  //   } else {
-                  //     CustomSnackbar().showCustomSnackbar(
-                  //       context,
-                  //       "Enter Valid Data.",
-                  //       bgColor: Colors.red,
-                  //     );
-                  //   }
-                  // },
->>>>>>> 103ca37 (firestore admin side)
+                  onTap: _isLoading ? null : handleLogin,
                   child: Container(
                     width: 350,
                     height: 56,
@@ -669,7 +574,10 @@ class _LoginPageState extends State<LoginPage> {
                         right: Radius.circular(23),
                       ),
                       gradient: LinearGradient(
-                        colors: [Color(0xFF9B5DE5), Color(0xFFA259FF)],
+                        colors:
+                            _isLoading
+                                ? [Colors.grey, Colors.grey]
+                                : [Color(0xFF9B5DE5), Color(0xFFA259FF)],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),
@@ -682,28 +590,36 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ],
                     ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: EdgeInsets.only(left: 20),
-                        child: Text(
-                          "SIGN IN",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            letterSpacing: 0.4,
-                            fontFamily: "Arimo",
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                    child: Center(
+                      child:
+                          _isLoading
+                              ? const CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              )
+                              : const Align(
+                                alignment: Alignment.centerLeft,
+                                child: Padding(
+                                  padding: EdgeInsets.only(left: 20),
+                                  child: Text(
+                                    "SIGN IN",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      letterSpacing: 0.4,
+                                      fontFamily: "Arimo",
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
                     ),
                   ),
                 ),
 
                 SizedBox(height: 25),
 
-                //Divider
+                // Divider
                 SizedBox(
                   width: 350,
                   child: Row(
@@ -730,47 +646,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
 
                 SizedBox(height: 20),
-
-                //add station
-                // GestureDetector(
-                //   onTap: () {
-                //     Navigator.of(context).push(
-                //       MaterialPageRoute(
-                //         builder: (context) {
-                //           return AddStationScreen();
-                //         },
-                //       ),
-                //     );
-                //   },
-                //   child: Container(
-                //     width: 350,
-                //     height: 56,
-                //     decoration: BoxDecoration(
-                //       border: Border.all(color: const Color(0xFF2A2A35)),
-                //       borderRadius: const BorderRadius.horizontal(
-                //         left: Radius.circular(23),
-                //         right: Radius.circular(23),
-                //       ),
-                //     ),
-
-                //     child: Row(
-                //       mainAxisAlignment: MainAxisAlignment.center,
-                //       children: [
-                //         SizedBox(width: 5),
-                //         Text(
-                //           "Add Station",
-                //           style: TextStyle(
-                //             color: Colors.white,
-                //             fontSize: 14,
-                //             fontFamily: "Arimo",
-                //           ),
-                //         ),
-                //       ],
-                //     ),
-                //   ),
-                // ),
-
-                // SizedBox(height: 15),
 
                 // Create Account
                 Row(
@@ -804,7 +679,8 @@ class _LoginPageState extends State<LoginPage> {
                   ],
                 ),
                 SizedBox(height: 15),
-                //add station
+
+                // Add Station Button
                 GestureDetector(
                   onTap: () {
                     Navigator.of(context).push(
@@ -825,11 +701,15 @@ class _LoginPageState extends State<LoginPage> {
                         right: Radius.circular(23),
                       ),
                     ),
-
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        SizedBox(width: 5),
+                        Icon(
+                          Icons.add_business,
+                          color: Color(0xFF9B5DE5),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
                         Text(
                           "Add Station",
                           style: TextStyle(
@@ -845,6 +725,15 @@ class _LoginPageState extends State<LoginPage> {
               ],
             ),
           ),
+
+          // Loading Overlay
+          if (_isLoading)
+            Container(
+              color: Colors.black.withOpacity(0.5),
+              child: const Center(
+                child: CircularProgressIndicator(color: Color(0xFF9B5DE5)),
+              ),
+            ),
         ],
       ),
     );
