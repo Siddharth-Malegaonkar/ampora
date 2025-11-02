@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/modal/VehicleDetailsModal.dart';
 import 'package:ampora/provider/Vehicle_Provider.dart';
+import 'package:ampora/view/AboutUs_Screen.dart';
 import 'package:ampora/view/Login_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -393,6 +394,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     icon: Icons.battery_charging_full,
                     iconColor: const Color(0xFF9B5DE5),
                     title: "Battery Swap & Wallet",
+                    destination: const AboutScreen(),
                   ),
                   const SizedBox(height: 12),
                   _buildAccountBox(
@@ -400,7 +402,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                     bgColor: const Color(0x3300E5FF),
                     icon: Icons.settings,
                     iconColor: const Color(0xFF00E5FF),
-                    title: "Settings & Preferences",
+                    title: "About Us",
+                    destination: const AboutScreen(),
                   ),
                   const SizedBox(height: 12),
                   _buildAccountBox(
@@ -409,6 +412,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     icon: Icons.help_outline,
                     iconColor: const Color(0xFF4ADE80),
                     title: "Help & Support",
+                    destination: const AboutScreen(),
                   ),
                 ],
               ),
@@ -1016,9 +1020,17 @@ class _ProfileScreenState extends State<ProfileScreen>
     required IconData icon,
     required Color iconColor,
     required String title,
+    required Widget destination,
   }) {
     return GestureDetector(
-      onTap: () => setState(() => selectedIndex = index),
+      onTap:
+          () => {
+            setState(() => selectedIndex = index),
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => destination),
+            ),
+          },
       child: Container(
         width: 366.8,
         height: 69.6,

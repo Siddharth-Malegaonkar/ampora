@@ -8,7 +8,6 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 
-
 class VehicleDetailsScreen extends StatefulWidget {
   @override
   State<VehicleDetailsScreen> createState() => _VehicleDetailsScreenState();
@@ -29,17 +28,16 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
   File? _vehicleImage;
 
-Future<void> _pickImage() async {
-  final picker = ImagePicker();
-  final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
-  if (pickedFile != null) {
-    setState(() {
-      _vehicleImage = File(pickedFile.path);
-    });
+    if (pickedFile != null) {
+      setState(() {
+        _vehicleImage = File(pickedFile.path);
+      });
+    }
   }
-}
-
 
   String vehicleType = "sedan";
   String chargingType = "standard";
@@ -66,45 +64,45 @@ Future<void> _pickImage() async {
       });
     }
   }
+
   Future<String> _uploadVehicleImage(String userId) async {
-  if (_vehicleImage == null) return '';
+    if (_vehicleImage == null) return '';
 
-  final ref = FirebaseStorage.instance
-      .ref()
-      .child('vehicles')
-      .child(userId)
-      .child('vehicle_photo.jpg');
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('vehicles')
+        .child(userId)
+        .child('vehicle_photo.jpg');
 
-  await ref.putFile(_vehicleImage!);
-  return await ref.getDownloadURL();
-}
+    await ref.putFile(_vehicleImage!);
+    return await ref.getDownloadURL();
+  }
 
-Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
+  Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
 
-  String imageUrl = await _uploadVehicleImage(user.uid);
+    String imageUrl = await _uploadVehicleImage(user.uid);
 
-  await FirebaseFirestore.instance.collection('vehicles').doc(user.uid).set({
-    'make': vehicle.make,
-    'model': vehicle.model,
-    'year': vehicle.year,
-    'vehicletype': vehicle.vehicletype,
-    'batteryCapacity': vehicle.batteryCapacity,
-    'originalRange': vehicle.originalRange,
-    'currentRange': vehicle.currentRange,
-    'batteryAge': vehicle.batteryAge,
-    'chargingCycles': vehicle.chargingCycles,
-    'batterySwaps': vehicle.batterySwaps,
-    'chargingType': vehicle.chargingType,
-    'registrationNumber': vehicle.registrationNumber,
-    'batteryEfficiency': vehicle.batteryEfficiency,
-    'imageUrl': imageUrl,
-    'userId': user.uid,
-    'timestamp': FieldValue.serverTimestamp(),
-  });
-}
-
+    await FirebaseFirestore.instance.collection('vehicles').doc(user.uid).set({
+      'make': vehicle.make,
+      'model': vehicle.model,
+      'year': vehicle.year,
+      'vehicletype': vehicle.vehicletype,
+      'batteryCapacity': vehicle.batteryCapacity,
+      'originalRange': vehicle.originalRange,
+      'currentRange': vehicle.currentRange,
+      'batteryAge': vehicle.batteryAge,
+      'chargingCycles': vehicle.chargingCycles,
+      'batterySwaps': vehicle.batterySwaps,
+      'chargingType': vehicle.chargingType,
+      'registrationNumber': vehicle.registrationNumber,
+      'batteryEfficiency': vehicle.batteryEfficiency,
+      'imageUrl': imageUrl,
+      'userId': user.uid,
+      'timestamp': FieldValue.serverTimestamp(),
+    });
+  }
 
   @override
   void initState() {
@@ -209,7 +207,7 @@ Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
                     ),
                     SizedBox(height: 12),
                     GestureDetector(
-                     onTap: _pickImage,
+                      onTap: _pickImage,
                       child: Container(
                         height: 150,
                         decoration: BoxDecoration(
@@ -220,24 +218,43 @@ Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
                             style: BorderStyle.solid,
                           ),
                         ),
-                        child: _vehicleImage == null
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.camera_alt, color: Color(0xFF9B5DE5), size: 40),
-                              SizedBox(height: 8),
-                              Text("Upload Vehicle Photo",
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                              Text("Tap to select from gallery",
-                                  style: TextStyle(color: Color(0xFFC4C4C4), fontSize: 12)),
-                            ],
-                          ),
-                        )
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.file(_vehicleImage!, fit: BoxFit.cover, width: double.infinity),
-                        ),
+                        child:
+                            _vehicleImage == null
+                                ? Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.camera_alt,
+                                        color: Color(0xFF9B5DE5),
+                                        size: 40,
+                                      ),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        "Upload Vehicle Photo",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        "Tap to select from gallery",
+                                        style: TextStyle(
+                                          color: Color(0xFFC4C4C4),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                                : ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Image.file(
+                                    _vehicleImage!,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                  ),
+                                ),
                       ),
                     ),
                   ],
@@ -445,7 +462,7 @@ Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
                       keyboardType: TextInputType.number,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
-                        hintText: "e.g., 50, 60, 75",
+                        hintText: "e.g., 5, 6, 7",
                         hintStyle: TextStyle(color: Color(0xFFC4C4C4)),
                         filled: true,
                         fillColor: Color(0xFF0C0C0E),
@@ -770,7 +787,6 @@ Future<void> _saveVehicleToFirestore(Vehicle vehicle) async {
                     listen: false,
                   ).setVehicle(vehicle);
                   await _saveVehicleToFirestore(vehicle);
-
 
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text("Vehicle Saved Successfully")),

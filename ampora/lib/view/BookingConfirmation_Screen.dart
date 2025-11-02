@@ -1,3 +1,5 @@
+import 'package:ampora/view/BottomNavigation_Screen.dart';
+import 'package:ampora/view/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -104,7 +106,7 @@ class BookingConfirmationScreen extends StatelessWidget {
               SizedBox(height: 10),
 
               Text(
-                "Your charging session is ready",
+                "Your session is ready",
                 style: TextStyle(color: Colors.white70, fontSize: 16),
               ),
 
@@ -150,6 +152,8 @@ class BookingConfirmationScreen extends StatelessWidget {
                     Divider(color: Colors.white24),
                     _detailRow("Date", bookingData['date']),
                     Divider(color: Colors.white24),
+                    _detailRow("Booking Type", bookingData['bookingType']),
+                    Divider(color: Colors.white24),
                     _detailRow("Time", bookingData['timeSlot']),
                     Divider(color: Colors.white24),
                     _detailRow("Amount Paid", "₹${bookingData['totalAmount']}"),
@@ -191,7 +195,13 @@ class BookingConfirmationScreen extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.popUntil(context, (route) => route.isFirst);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return BottomnavigationScreen();
+                        },
+                      ),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Color(0xFF9B5DE5),
@@ -208,25 +218,6 @@ class BookingConfirmationScreen extends StatelessWidget {
                       color: Colors.white,
                     ),
                   ),
-                ),
-              ),
-
-              SizedBox(height: 10),
-
-              OutlinedButton(
-                onPressed: () {
-                  // Navigate to My Bookings screen
-                },
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Color(0xFF9B5DE5)),
-                  padding: EdgeInsets.all(16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  "View My Bookings",
-                  style: TextStyle(color: Color(0xFF9B5DE5)),
                 ),
               ),
             ],

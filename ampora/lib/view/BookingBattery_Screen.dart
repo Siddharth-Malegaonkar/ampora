@@ -2,6 +2,7 @@ import 'package:ampora/controller/Station_Controller.dart';
 import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/modal/StationModal.dart';
 import 'package:ampora/modal/BatteryModal.dart';
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BookingConfirmation_Screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -156,6 +157,8 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
         'bookingType': 'swapping', // ✅ Changed to 'swapping'
         'createdAt': FieldValue.serverTimestamp(),
       };
+      VehicleProvider vehicleProvider = VehicleProvider();
+      vehicleProvider.updateChargingCycles(userController.swaps + 1);
 
       // Save booking to Firestore
       await FirebaseFirestore.instance
@@ -375,136 +378,6 @@ class _BookingBatteryScreenState extends State<BookingBatteryScreen> {
       ],
     );
   }
-
-  // Payment Confirmation Dialog
-  // Widget _buildPaymentConfirmationDialog() {
-  //   final finalTotal = selectedPrice.toInt();
-  //   final coinsEarned = (finalTotal * 0.05).floor();
-  //   final walletBalance = 2450; // replace with actual from userController
-  //   final walletDeduction =
-  //       paymentMethod == "wallet"
-  //           ? (finalTotal <= walletBalance ? finalTotal : walletBalance)
-  //           : 0;
-  //   final amountToPay = paymentMethod == "wallet" ? 0 : finalTotal;
-
-  //   return AlertDialog(
-  //     backgroundColor: const Color(0xFF1A1A1F),
-  //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-  //     title: const Row(
-  //       children: [
-  //         Icon(Icons.payment, color: Color(0xFF9B5DE5)),
-  //         SizedBox(width: 10),
-  //         Text("Confirm Payment", style: TextStyle(color: Colors.white)),
-  //       ],
-  //     ),
-  //     content: Column(
-  //       mainAxisSize: MainAxisSize.min,
-  //       crossAxisAlignment: CrossAxisAlignment.start,
-  //       children: [
-  //         const Text(
-  //           "Booking Summary:",
-  //           style: TextStyle(color: Colors.white70),
-  //         ),
-  //         const SizedBox(height: 10),
-  //         Row(
-  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //           children: [
-  //             const Text(
-  //               "Total Amount:",
-  //               style: TextStyle(color: Colors.white70),
-  //             ),
-  //             Text(
-  //               "₹$finalTotal",
-  //               style: const TextStyle(
-  //                 color: Color(0xFF9B5DE5),
-  //                 fontWeight: FontWeight.bold,
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //         if (walletDeduction > 0) ...[
-  //           const SizedBox(height: 5),
-  //           Row(
-  //             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //             children: [
-  //               const Text(
-  //                 "Wallet Deduction:",
-  //                 style: TextStyle(color: Colors.white70),
-  //               ),
-  //               Text(
-  //                 "-₹$walletDeduction",
-  //                 style: const TextStyle(
-  //                   color: Colors.amber,
-  //                   fontWeight: FontWeight.bold,
-  //                 ),
-  //               ),
-  //             ],
-  //           ),
-  //         ],
-  //         const SizedBox(height: 5),
-  //         Row(
-  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //           children: [
-  //             const Text(
-  //               "Amount to Pay:",
-  //               style: TextStyle(color: Colors.white70),
-  //             ),
-  //             Text(
-  //               "₹$amountToPay",
-  //               style: const TextStyle(
-  //                 color: Color(0xFF9B5DE5),
-  //                 fontWeight: FontWeight.bold,
-  //                 fontSize: 18,
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //         const SizedBox(height: 10),
-  //         const Divider(color: Colors.white24),
-  //         const SizedBox(height: 10),
-  //         Container(
-  //           padding: const EdgeInsets.all(12),
-  //           decoration: BoxDecoration(
-  //             color: const Color(0xFF9B5DE5).withOpacity(0.1),
-  //             borderRadius: BorderRadius.circular(12),
-  //             border: Border.all(
-  //               color: const Color(0xFF9B5DE5).withOpacity(0.3),
-  //             ),
-  //           ),
-  //           child: Row(
-  //             children: [
-  //               const Icon(Icons.stars, color: Colors.amber, size: 20),
-  //               const SizedBox(width: 8),
-  //               Text(
-  //                 "You'll earn $coinsEarned bonus coins!",
-  //                 style: const TextStyle(color: Colors.white),
-  //               ),
-  //             ],
-  //           ),
-  //         ),
-  //       ],
-  //     ),
-  //     actions: [
-  //       TextButton(
-  //         onPressed: () => Navigator.pop(context, false),
-  //         child: const Text("Cancel", style: TextStyle(color: Colors.white70)),
-  //       ),
-  //       ElevatedButton(
-  //         onPressed: () => Navigator.pop(context, true),
-  //         style: ElevatedButton.styleFrom(
-  //           backgroundColor: const Color(0xFF9B5DE5),
-  //           shape: RoundedRectangleBorder(
-  //             borderRadius: BorderRadius.circular(12),
-  //           ),
-  //         ),
-  //         child: const Text(
-  //           "Confirm & Pay",
-  //           style: TextStyle(color: Colors.white),
-  //         ),
-  //       ),
-  //     ],
-  //   );
-  // }
 
   @override
   Widget build(BuildContext context) {

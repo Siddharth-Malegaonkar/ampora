@@ -1,14 +1,8 @@
 import 'package:ampora/provider/MapStation_Provider.dart';
-
 import 'package:ampora/provider/Vehicle_Provider.dart';
-import 'package:ampora/view/BottomNavigation_Screen.dart';
-import 'package:ampora/view/Profile_Screen.dart';
-
 import 'package:ampora/view/Splash_Screen.dart';
 import 'package:firebase_core/firebase_core.dart';
-
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
 
 void main() async {

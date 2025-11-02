@@ -2,6 +2,7 @@ import 'package:ampora/controller/Station_Controller.dart';
 import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/modal/StationModal.dart';
 import 'package:ampora/provider/MapStation_Provider.dart';
+import 'package:ampora/provider/Vehicle_Provider.dart';
 import 'package:ampora/view/BookingConfirmation_Screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,7 @@ class _BookingScreenState extends State<BookingScreen> {
   String selectedDate = "Today";
   String? selectedSlot;
   String paymentMethod = "upi";
-  int estimatedCharge = 25;
+  int estimatedCharge = 5;
   bool showConfirmation = false;
 
   String distance = "--";
@@ -177,6 +178,8 @@ class _BookingScreenState extends State<BookingScreen> {
         'bookingType': widget.isInstantBooking ? 'scheduled' : 'instant',
         'createdAt': FieldValue.serverTimestamp(),
       };
+      VehicleProvider vehicleProvider = VehicleProvider();
+      vehicleProvider.updateChargingCycles(userController.sessions + 1);
 
       // Save booking to Firestore
       await FirebaseFirestore.instance
@@ -516,13 +519,42 @@ class _BookingScreenState extends State<BookingScreen> {
               SizedBox(height: 20),
 
               // Charging Type
-              Text(
-                "Select Charging Type",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Select Charging Type",
+
+                    style: TextStyle(
+                      fontSize: 18,
+
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) {
+                            return EVChargingGuideScreen();
+                          },
+                        ),
+                      );
+                    },
+                    child: Text(
+                      "Don't know which type? ",
+                      style: TextStyle(
+                        fontSize: 12,
+                        //fontWeight: FontWeight.w600,
+                        color: Colors.purpleAccent,
+                        decoration: TextDecoration.underline,
+                        decorationThickness: 2,
+                        decorationColor: Colors.purple,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               SizedBox(height: 8),
               SingleChildScrollView(
@@ -597,35 +629,35 @@ class _BookingScreenState extends State<BookingScreen> {
               SizedBox(height: 16),
 
               //ev charging guide
-              Center(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A1A1F),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => EVChargingGuideScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    "Don't know which type?",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
+              // Center(
+              //   child: ElevatedButton(
+              //     style: ElevatedButton.styleFrom(
+              //       backgroundColor: const Color(0xFF1A1A1F),
+              //       shape: RoundedRectangleBorder(
+              //         borderRadius: BorderRadius.circular(30),
+              //       ),
+              //       padding: const EdgeInsets.symmetric(
+              //         horizontal: 24,
+              //         vertical: 12,
+              //       ),
+              //     ),
+              //     onPressed: () {
+              //       Navigator.push(
+              //         context,
+              //         MaterialPageRoute(
+              //           builder: (context) => EVChargingGuideScreen(),
+              //         ),
+              //       );
+              //     },
+              //     child: const Text(
+              //       "Don't know which type?",
+              //       style: TextStyle(
+              //         color: Colors.white,
+              //         fontWeight: FontWeight.w600,
+              //       ),
+              //     ),
+              //   ),
+              // ),
 
               // Estimated Charge
               Text(
