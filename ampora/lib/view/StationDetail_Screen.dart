@@ -348,7 +348,7 @@ class ChargingStationDetailsScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 30),
                           Text(
-                            station.price,
+                            "${station.price}",
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,

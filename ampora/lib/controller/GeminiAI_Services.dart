@@ -1,3 +1,7 @@
+import 'dart:developer';
+
+import 'package:ampora/controller/User_Controller.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -161,20 +165,26 @@ Return ONLY valid JSON in this exact format:
   "stationName": "extracted station name or null",
   "date": "Today/Tomorrow or null",
   "timeSlot": "extracted time in 12h format (e.g., 2:00 PM) or null",
-  "vehicleModel": "extracted vehicle model or null"
+  "vehicleModel": "extracted vehicle model or null",
+  "chargingType": "AC Fast/DC Fast/AC Slow or null",
+  "connector": "Type 1/Type 2/CCS1/CCS2/CHAdeMO or null",
+  "estimatedCharge": number of kWh or null
 }
 
 Rules:
-- If station name contains words like "ola", "green", "power", etc., extract it
-- Convert times like "4pm", "2 pm", "10am" to format like "2:00 PM", "10:00 AM"
-- If today/tomorrow mentioned, use "Today" or "Tomorrow", otherwise null
+- Extract station name if mentioned (e.g., "ola", "green hub", "power station")
+- Convert times like "4pm", "2 pm", "10am" to "4:00 PM", "2:00 PM", "10:00 AM"
+- Use "Today" or "Tomorrow" if mentioned, otherwise null
+- For chargingType: identify from context ("fast charging" = "DC Fast", "slow" = "AC Slow", "ac" = "AC Fast")
+- For connector: extract Type 1, Type 2, CCS1, CCS2, CHAdeMO, or null
+- For estimatedCharge: extract number followed by kWh/kwh/units (e.g., "10 kWh" → 10, "5 units" → 5)
 - Return null for any missing information
 - Return ONLY the JSON, no other text
 
 Example inputs:
-"Book ola charge point today at 4pm" → {"stationName":"ola charge point","date":"Today","timeSlot":"4:00 PM","vehicleModel":null}
-"Reserve slot tomorrow 10am" → {"stationName":null,"date":"Tomorrow","timeSlot":"10:00 AM","vehicleModel":null}
-"Book charging at green hub" → {"stationName":"green hub","date":null,"timeSlot":null,"vehicleModel":null}
+"Book ola station today 4pm for 10 kWh fast charging" → {"stationName":"ola station","date":"Today","timeSlot":"4:00 PM","vehicleModel":null,"chargingType":"DC Fast","connector":null,"estimatedCharge":10}
+"Reserve Type 2 connector tomorrow 10am for 15 units" → {"stationName":null,"date":"Tomorrow","timeSlot":"10:00 AM","vehicleModel":null,"chargingType":null,"connector":"Type 2","estimatedCharge":15}
+"Book charging at green hub 5 kWh" → {"stationName":"green hub","date":null,"timeSlot":null,"vehicleModel":null,"chargingType":null,"connector":null,"estimatedCharge":5}
 ''';
 
       final response = await _model.generateContent([
@@ -199,6 +209,9 @@ Example inputs:
           'date': null,
           'timeSlot': null,
           'vehicleModel': null,
+          'chargingType': null,
+          'connector': null,
+          'estimatedCharge': null,
         };
       }
 
@@ -208,6 +221,14 @@ Example inputs:
         needsMoreInfo.add('station name');
       if (extractedInfo['date'] == null) needsMoreInfo.add('date');
       if (extractedInfo['timeSlot'] == null) needsMoreInfo.add('time slot');
+      if (bookingType == 'charging') {
+        if (extractedInfo['chargingType'] == null)
+          needsMoreInfo.add('charging type (AC/DC)');
+        if (extractedInfo['connector'] == null)
+          needsMoreInfo.add('connector type');
+        if (extractedInfo['estimatedCharge'] == null)
+          needsMoreInfo.add('estimated charge (kWh)');
+      }
       if (bookingType == 'battery_swap' &&
           extractedInfo['vehicleModel'] == null) {
         needsMoreInfo.add('vehicle model');
@@ -219,16 +240,18 @@ Example inputs:
         // All info collected - ready to confirm
         message =
             "Perfect! I've got all the details. Let me prepare your booking...";
-      } else if (needsMoreInfo.length >= 3) {
+      } else if (needsMoreInfo.length >= 4) {
         // Missing most info - show template
         message =
             bookingType == 'charging'
                 ? "Great! Let me help you book a charging station 🔋\n\n"
-                    "I need a few details:\n"
-                    "• Which station?\n"
-                    "• What date? (Today/Tomorrow)\n"
-                    "• What time?\n\n"
-                    "For example: 'Book at Green Hub today at 2 PM'"
+                    "I need:\n"
+                    "• Station name\n"
+                    "• Date & time\n"
+                    "• Charging type (AC Fast/DC Fast)\n"
+                    "• Connector (Type 1/Type 2/CCS2)\n"
+                    "• How much charge? (in kWh)\n\n"
+                    "Example: 'Book Green Hub today 2 PM, DC Fast, CCS2, 15 kWh'"
                 : "Perfect! Let me help you book a battery swap 🔄\n\n"
                     "I need:\n"
                     "• Station name\n"
@@ -238,17 +261,28 @@ Example inputs:
       } else {
         // Partially filled - ask for missing info
         String missing = needsMoreInfo.join(', ');
-        List<String> collected = []; // Change String to List<String>
+        List<String> collected = [];
+
         if (extractedInfo['stationName'] != null) {
           collected.add('Station: ${extractedInfo['stationName']}');
         }
-
         if (extractedInfo['date'] != null) {
           collected.add('Date: ${extractedInfo['date']}');
         }
-
         if (extractedInfo['timeSlot'] != null) {
           collected.add('Time: ${extractedInfo['timeSlot']}');
+        }
+        if (extractedInfo['chargingType'] != null) {
+          collected.add('Charging: ${extractedInfo['chargingType']}');
+        }
+        if (extractedInfo['connector'] != null) {
+          collected.add('Connector: ${extractedInfo['connector']}');
+        }
+        if (extractedInfo['estimatedCharge'] != null) {
+          collected.add('Charge: ${extractedInfo['estimatedCharge']} kWh');
+        }
+        if (extractedInfo['vehicleModel'] != null) {
+          collected.add('Vehicle: ${extractedInfo['vehicleModel']}');
         }
 
         String collectedStr =
@@ -273,10 +307,20 @@ Example inputs:
           'date': null,
           'timeSlot': null,
           'vehicleModel': null,
+          'chargingType': null,
+          'connector': null,
+          'estimatedCharge': null,
         },
-        'needsMoreInfo': ['station name', 'date', 'time slot'],
+        'needsMoreInfo': [
+          'station name',
+          'date',
+          'time slot',
+          'charging type',
+          'connector',
+          'estimated charge',
+        ],
         'message':
-            "Let's book your ${bookingType == 'charging' ? 'charging' : 'battery swap'} slot! Please tell me the station name, date, and time.",
+            "Let's book your ${bookingType == 'charging' ? 'charging' : 'battery swap'} slot! Please provide all details.",
       };
     }
   }
@@ -284,10 +328,9 @@ Example inputs:
   /// Sends booking to n8n webhook
   Future<Map<String, dynamic>> sendBookingToN8N({
     required String bookingType,
-
-    //required String chargingType,
-    //required String connector,
-    //required int estimatedCharge,
+    required String chargingType,
+    required String connector,
+    required int estimatedCharge,
     required String userId,
     required String userName,
     required String userEmail,
@@ -311,12 +354,12 @@ Example inputs:
     final bookingData = {
       "bookingId": bookingId,
       "bookingType": bookingType,
-      "chargingType": "AC(fast)",
+      "chargingType": chargingType,
       "coinsEarned": coinsEarned,
-      "connector": "Type 2",
+      "connector": connector,
       "createdAt": DateTime.now().toUtc().toIso8601String(),
       "date": date,
-      "estimatedCharge": 10,
+      "estimatedCharge": estimatedCharge,
       "paymentMethod": paymentMethod,
       "stationAddress": stationAddress,
       "stationName": stationName,
@@ -336,7 +379,7 @@ Example inputs:
     };
 
     try {
-      print('📤 Sending booking to n8n: $bookingData');
+      log('📤 Sending booking to n8n: $bookingData');
 
       final res = await http.post(
         Uri.parse("https://gridxampora.app.n8n.cloud/webhook/apmora_booking"),
@@ -344,17 +387,17 @@ Example inputs:
         body: jsonEncode(bookingData),
       );
 
-      print('📡 n8n Response: ${res.statusCode}');
+      log('📡 n8n Response: ${res.statusCode}');
 
       if (res.statusCode == 200) {
-        print('✅ Booking sent successfully: ${res.body}');
+        log(' Booking sent successfully: ${res.body}');
         return {"success": true, "bookingId": bookingId};
       } else {
-        print('❌ Failed to send booking: ${res.statusCode} -> ${res.body}');
+        log(' Failed to send booking: ${res.statusCode} -> ${res.body}');
         return {"success": false, "error": res.body};
       }
     } catch (e) {
-      print('⚠️ Error sending to n8n: $e');
+      log(' Error sending to n8n: $e');
       return {"success": false, "error": e.toString()};
     }
   }

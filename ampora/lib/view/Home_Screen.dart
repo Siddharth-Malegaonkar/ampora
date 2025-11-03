@@ -3,9 +3,13 @@ import 'dart:developer';
 
 import 'package:ampora/controller/User_Controller.dart';
 import 'package:ampora/provider/Vehicle_Provider.dart';
+import 'package:ampora/view/AddCoin_Screen.dart';
 import 'package:ampora/view/BatterySwap_Screen.dart';
 import 'package:ampora/view/BookingConfirmation_Screen.dart';
+import 'package:ampora/view/BottomNavigation_Screen.dart';
 import 'package:ampora/view/ChargingStations_Screen.dart';
+import 'package:ampora/view/Map_Screen.dart';
+import 'package:ampora/view/RecyclerConnect_Screen.dart';
 import 'package:ampora/view/VehicleDetail_Screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -263,27 +267,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(20),
-                                  color:
-                                      Colors
-                                          .grey[900], // Dark background for better contrast
-                                  // boxShadow: [
-                                  //   // Main dark drop shadow for depth
-                                  //   BoxShadow(
-                                  //     color: Colors.black.withOpacity(0.6),
-                                  //     offset: const Offset(0, 10),
-                                  //     blurRadius: 25,
-                                  //     spreadRadius: 2,
-                                  //   ),
-                                  //   // Subtle purple glow to match AMPORA style
-                                  //   BoxShadow(
-                                  //     color: const Color(
-                                  //       0xFF9B5DE5,
-                                  //     ).withOpacity(0.3),
-                                  //     offset: const Offset(0, 0),
-                                  //     blurRadius: 25,
-                                  //     spreadRadius: -5,
-                                  //   ),
-                                  // ],
+                                  color: Colors.grey[900],
                                 ),
                                 child: Stack(
                                   fit: StackFit.expand,
@@ -570,7 +554,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             // Find Station
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => {},
+                                onTap: () async {
+                                  // Load user data first
+                                  UserController userController =
+                                      UserController();
+                                  await userController.getSharedPrefData();
+
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) => RecyclerConnectScreen(
+                                            userId: userController.uid,
+                                            userName:
+                                                '${userController.firstName} ${userController.lastName}',
+                                          ),
+                                    ),
+                                  );
+                                },
                                 child: Container(
                                   padding: EdgeInsets.all(16),
                                   decoration: BoxDecoration(
@@ -583,13 +584,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   child: Column(
                                     children: [
                                       Icon(
-                                        LucideIcons.mapPin,
+                                        LucideIcons.recycle,
                                         color: Color(0xFF9B5DE5),
                                         size: 28,
                                       ),
                                       SizedBox(height: 4),
                                       Text(
-                                        'Find Station',
+                                        'Find Recyclers',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 12,
@@ -609,27 +610,49 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     SizedBox(height: 24),
 
                     // Mini Map
-                    Container(
-                      height: 160,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF2A2A35), Color(0xFF1A1A1F)],
+                    GestureDetector(
+                      onTap: () {
+                        final bottomNavState = BottomnavigationScreen.of(
+                          context,
+                        );
+                        bottomNavState?.navigateToTab(1);
+                      },
+                      child: Container(
+                        height: 160,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF2A2A35), Color(0xFF1A1A1F)],
+                          ),
                         ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          LucideIcons.mapPin,
-                          color: Color(0xFF9B5DE5),
-                          size: 48,
+                        child: Center(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              // Main pin icon
+                              const Icon(
+                                LucideIcons.mapPin,
+                                color: Color(0xFF9B5DE5),
+                                size: 54,
+                              ),
+
+                              // On-off blinking blue light
+                              Positioned(
+                                right: 5,
+                                top: -1,
+                                child: _BlinkingDot(),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      '3 stations nearby',
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Map feature',
                       style: TextStyle(color: Color(0xFFC4C4C4), fontSize: 12),
                     ),
+                    const SizedBox(height: 24),
 
                     // Mini Map
                     SizedBox(height: 24),
@@ -897,14 +920,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                       color: Colors.white,
                                     ),
                                   ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    '= ₹125 worth',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white.withOpacity(0.6),
-                                    ),
-                                  ),
                                 ],
                               ),
                               Icon(
@@ -916,7 +931,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                           SizedBox(height: 16),
                           OutlinedButton(
-                            onPressed: () {},
+                            onPressed: () async {
+                              // Navigate to Add Coins Screen
+                              final result = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (context) => AddCoinsScreen(
+                                        userController:
+                                            userController, // Pass your UserController instance
+                                      ),
+                                ),
+                              );
+
+                              // Refresh UI if payment was successful
+                              if (result == true) {
+                                setState(() {
+                                  // This will refresh the coins display
+                                });
+                              }
+                            },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: Colors.white),
                               foregroundColor: Colors.white,
@@ -925,7 +959,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            child: Text('Convert to Wallet'),
+                            child: Text('Add Coins?'),
                           ),
                         ],
                       ),
@@ -1184,4 +1218,59 @@ String _getBannerTitle(int index) {
     "Chetak EV Specials",
   ];
   return titles[index % titles.length];
+}
+
+// Blinking Dot Widget for Map Pin
+class _BlinkingDot extends StatefulWidget {
+  const _BlinkingDot();
+
+  @override
+  State<_BlinkingDot> createState() => _BlinkingDotState();
+}
+
+class _BlinkingDotState extends State<_BlinkingDot>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Opacity(
+          opacity: _controller.value,
+          child: Container(
+            width: 9.5,
+            height: 9.5,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.lightBlueAccent,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.lightBlueAccent.withOpacity(_controller.value),
+                  blurRadius: 14 * _controller.value,
+                  spreadRadius: 8 * _controller.value,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -258,7 +258,7 @@ class _ChargingStationsScreenState extends State<ChargingStationsScreen> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    s.price,
+                                    "₹${s.price} per kWh",
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,

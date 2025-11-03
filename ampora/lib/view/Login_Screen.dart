@@ -543,9 +543,7 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                       ),
                       GestureDetector(
-                        onTap: () {
-                          // TODO: Implement forgot password
-                        },
+                        onTap: () {},
                         child: Text(
                           "Forgot Password?",
                           style: TextStyle(
@@ -564,7 +562,7 @@ class _LoginPageState extends State<LoginPage> {
 
                 // Sign In Button
                 GestureDetector(
-                  onTap: _isLoading ? null : handleLogin,
+                  onTap: handleLogin,
                   child: Container(
                     width: 350,
                     height: 56,

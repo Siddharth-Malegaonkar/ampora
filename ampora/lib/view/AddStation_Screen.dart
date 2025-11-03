@@ -1423,10 +1423,7 @@ class _AddStationScreenState extends State<AddStationScreen> {
       fillColor: const Color(0xFF1A1A1F),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(23),
-        borderSide: BorderSide(
-          color: const Color(0xFF9B5DE5).withOpacity(0.35),
-          width: 1.5,
-        ),
+        borderSide: BorderSide(color: const Color(0xFF0C0C0E), width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(23),

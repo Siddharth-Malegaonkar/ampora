@@ -686,7 +686,7 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ),
                     Text(
-                      station.price,
+                      " ₹ ${station.price} per kWh",
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,

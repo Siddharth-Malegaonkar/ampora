@@ -344,48 +344,198 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       _pendingBooking = {'type': bookingType, 'info': extractedInfo};
     }
   }
-  // void _handleBookingFlow(Map<String, dynamic> response) {
-  //   final bookingType = response['bookingType'];
-  //   final extractedInfo = response['extractedInfo'];
-  //   final needsMoreInfo = response['needsMoreInfo'] as List;
 
-  //   // New required booking fields
-  //   final requiredFields = ['stationName', 'date', 'timeSlot'];
-  //   if (bookingType == 'charging') {
-  //     requiredFields.addAll([
-  //       'chargingType',
-  //       'connectorType',
-  //       'estimatedCharge',
-  //     ]);
-  //   }
+  // void _showBookingConfirmation(String bookingType, Map<String, dynamic> info) {
+  //   final station = _stationController.allStations.firstWhere(
+  //     (s) => s.name.toLowerCase().contains(
+  //       info['stationName']?.toLowerCase() ?? '',
+  //     ),
+  //     orElse: () => _stationController.allStations.first,
+  //   );
 
-  //   // Detect missing info dynamically
-  //   final missingInfo =
-  //       requiredFields
-  //           .where(
-  //             (field) =>
-  //                 extractedInfo[field] == null ||
-  //                 extractedInfo[field].toString().trim().isEmpty,
-  //           )
-  //           .toList();
+  //   final confirmationWidget = Container(
+  //     padding: EdgeInsets.all(16),
+  //     decoration: BoxDecoration(
+  //       color: Color(0xFF0C0C0E),
+  //       borderRadius: BorderRadius.circular(16),
+  //       border: Border.all(color: Color(0xFF9B5DE5)),
+  //     ),
+  //     child: Column(
+  //       crossAxisAlignment: CrossAxisAlignment.start,
+  //       children: [
+  //         Row(
+  //           children: [
+  //             Icon(
+  //               bookingType == 'charging'
+  //                   ? Icons.ev_station
+  //                   : Icons.battery_charging_full,
+  //               color: Color(0xFF9B5DE5),
+  //             ),
+  //             SizedBox(width: 8),
+  //             Text(
+  //               bookingType == 'charging'
+  //                   ? 'Charging Booking'
+  //                   : 'Battery Swap Booking',
+  //               style: TextStyle(
+  //                 color: Colors.white,
+  //                 fontSize: 16,
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //         SizedBox(height: 12),
+  //         _buildInfoRow('Station', station.name),
+  //         _buildInfoRow('Date', info['date'] ?? 'Today'),
+  //         _buildInfoRow('Time', info['timeSlot'] ?? '10:00 AM'),
+  //         //_buildInfoRow('Charging Type', info['chargingType'] ?? '--'),
+  //         //_buildInfoRow('Connector Type', info['connector'] ?? '--'),
+  //         _buildInfoRow('Estimated Charge', info['estimatedCharge'] ?? '--'),
 
-  //   if (missingInfo.isEmpty) {
-  //     _showBookingConfirmation(bookingType, extractedInfo);
-  //   } else {
-  //     _addBotMessage(
-  //       "I still need your ${missingInfo.join(', ')} to complete the booking.",
-  //     );
-  //     _pendingBooking = {'type': bookingType, 'info': extractedInfo};
-  //   }
+  //         if (bookingType == 'battery_swap')
+  //           _buildInfoRow('Vehicle', info['vehicleModel'] ?? '--'),
+  //         SizedBox(height: 12),
+  //         Row(
+  //           children: [
+  //             Expanded(
+  //               child: ElevatedButton(
+  //                 onPressed: () => _confirmBooking(bookingType, info, station),
+  //                 style: ElevatedButton.styleFrom(
+  //                   backgroundColor: Color(0xFF9B5DE5),
+  //                 ),
+  //                 child: Text(
+  //                   '✅ Confirm',
+  //                   style: TextStyle(color: Colors.white),
+  //                 ),
+  //               ),
+  //             ),
+  //             SizedBox(width: 8),
+  //             Expanded(
+  //               child: OutlinedButton(
+  //                 onPressed: () {
+  //                   _addBotMessage('Booking cancelled. How else can I help?');
+  //                 },
+  //                 style: OutlinedButton.styleFrom(
+  //                   side: BorderSide(color: Color(0xFF9B5DE5)),
+  //                 ),
+  //                 child: Text(
+  //                   '❌ Cancel',
+  //                   style: TextStyle(color: Color(0xFF9B5DE5)),
+  //                 ),
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //       ],
+  //     ),
+  //   );
+
+  //   _addBotMessage(
+  //     'Here are your booking details:',
+  //     customWidget: confirmationWidget,
+  //     saveToDb: false, // Don't save widgets to DB
+  //   );
   // }
 
   void _showBookingConfirmation(String bookingType, Map<String, dynamic> info) {
-    final station = _stationController.allStations.firstWhere(
-      (s) => s.name.toLowerCase().contains(
-        info['stationName']?.toLowerCase() ?? '',
-      ),
-      orElse: () => _stationController.allStations.first,
-    );
+    // Improved station matching logic with scoring
+    dynamic station;
+    String extractedStationName = info['stationName']?.toLowerCase() ?? '';
+
+    if (extractedStationName.isNotEmpty) {
+      // Try to find best match using scoring system
+      try {
+        List<String> extractedWords = extractedStationName.split(' ');
+
+        // Score each station
+        List<Map<String, dynamic>> stationScores =
+            _stationController.allStations
+                .map((s) {
+                  String stationName = s.name.toLowerCase();
+                  int score = 0;
+
+                  // Check each word from extracted name
+                  for (String word in extractedWords) {
+                    if (word.length <= 2)
+                      continue; // Skip short words like "at", "in"
+
+                    if (stationName.contains(word)) {
+                      // Exact word match gets higher score
+                      if (stationName.split(' ').contains(word)) {
+                        score += 10; // Exact word match
+                      } else {
+                        score += 5; // Partial match
+                      }
+                    }
+                  }
+
+                  return {'station': s, 'score': score};
+                })
+                .where((item) => (item['score'] as int) > 0)
+                .toList();
+
+        // Sort by score (highest first)
+        stationScores.sort(
+          (a, b) => (b['score'] as int).compareTo(a['score'] as int),
+        );
+
+        if (stationScores.isEmpty) {
+          throw Exception('No matching station found');
+        }
+
+        station = stationScores.first['station'] as dynamic;
+        int topScore = stationScores.first['score'] as int;
+        print('✅ Found station: ${station.name} (score: $topScore)');
+
+        // Debug: Show all matches
+        if (stationScores.length > 1) {
+          print('🔍 Other matches:');
+          for (var match in stationScores.skip(1).take(3)) {
+            var matchStation = match['station'] as dynamic;
+            int matchScore = match['score'] as int;
+            print('   - ${matchStation.name} (score: $matchScore)');
+          }
+        }
+      } catch (e) {
+        print('⚠️ Station not found for: $extractedStationName');
+        // If no match found, ask user to select
+        _addBotMessage(
+          'I couldn\'t find "$extractedStationName" in our station list.\n\n'
+          'Available stations:\n'
+          '${_stationController.allStations.take(5).map((s) => '• ${s.name}').join('\n')}\n\n'
+          'Please specify which station you\'d like to book.',
+        );
+        return;
+      }
+    } else {
+      // No station name provided
+      _addBotMessage(
+        'Which charging station would you like to book?\n\n'
+        'Available stations:\n'
+        '${_stationController.allStations.take(5).map((s) => '• ${s.name}').join('\n')}',
+      );
+      return;
+    }
+
+    // Calculate total amount based on estimated charge and station price
+    int estimatedCharge = info['estimatedCharge'] ?? 10;
+
+    // Handle price - it might be String, double, or int
+    double pricePerKwh = 15.0; // Default
+    if (station.price != null) {
+      if (station.price is String) {
+        // Parse string like "140 Kwh" or "15.5"
+        String priceStr = (station.price as String).replaceAll(
+          RegExp(r'[^0-9.]'),
+          '',
+        );
+        pricePerKwh = double.tryParse(priceStr) ?? 15.0;
+      } else if (station.price is num) {
+        pricePerKwh = (station.price as num).toDouble();
+      }
+    }
+
+    int totalAmount = (estimatedCharge * pricePerKwh).round();
 
     final confirmationWidget = Container(
       padding: EdgeInsets.all(16),
@@ -422,18 +572,37 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           _buildInfoRow('Station', station.name),
           _buildInfoRow('Date', info['date'] ?? 'Today'),
           _buildInfoRow('Time', info['timeSlot'] ?? '10:00 AM'),
-          //_buildInfoRow('Charging Type', info['chargingType'] ?? '--'),
-          //_buildInfoRow('Connector Type', info['connector'] ?? '--'),
-          _buildInfoRow('Estimated Charge', info['estimatedCharge'] ?? '--'),
+
+          if (bookingType == 'charging') ...[
+            _buildInfoRow('Charging Type', info['chargingType'] ?? 'AC Fast'),
+            _buildInfoRow('Connector', info['connector'] ?? 'Type 2'),
+            _buildInfoRow(
+              'Estimated Charge',
+              '${info['estimatedCharge'] ?? 10} kWh',
+            ),
+            _buildInfoRow(
+              'Price per kWh',
+              '₹${pricePerKwh.toStringAsFixed(2)}',
+            ),
+            Divider(color: Colors.white24, height: 20),
+            _buildInfoRow('Total Amount', '₹$totalAmount', highlight: true),
+          ],
 
           if (bookingType == 'battery_swap')
             _buildInfoRow('Vehicle', info['vehicleModel'] ?? '--'),
+
           SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => _confirmBooking(bookingType, info, station),
+                  onPressed:
+                      () => _confirmBooking(
+                        bookingType,
+                        info,
+                        station,
+                        totalAmount,
+                      ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Color(0xFF9B5DE5),
                   ),
@@ -467,20 +636,30 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     _addBotMessage(
       'Here are your booking details:',
       customWidget: confirmationWidget,
-      saveToDb: false, // Don't save widgets to DB
+      saveToDb: false,
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, {bool highlight = false}) {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: Colors.white70)),
+          Text(
+            label,
+            style: TextStyle(
+              color: highlight ? Color(0xFF9B5DE5) : Colors.white70,
+              fontWeight: highlight ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
           Text(
             value,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: highlight ? Color(0xFF9B5DE5) : Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: highlight ? 18 : 14,
+            ),
           ),
         ],
       ),
@@ -491,6 +670,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     String bookingType,
     Map<String, dynamic> info,
     dynamic station,
+    int totalAmount,
   ) async {
     setState(() => _isLoading = true);
 
@@ -504,16 +684,15 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         stationAddress: station.address,
         date: info['date'] ?? 'Today',
         timeSlot: info['timeSlot'] ?? '10:00 AM',
-        //chargingType: info['chargingType'] ?? 'Fast',
-        // connector: info['connector'] ?? 'CCS2',
-        //estimatedCharge: info['estimatedCharge'] ?? 5,
+        chargingType: info['chargingType'] ?? 'AC Fast',
+        connector: info['connector'] ?? 'Type 2',
+        estimatedCharge: info['estimatedCharge'] ?? 10,
         vehicleModel: info['vehicleModel'] ?? 'EV',
         batteryType:
             bookingType == 'battery_swap' ? info['vehicleModel'] : null,
         estimatedTime: bookingType == 'battery_swap' ? 15 : null,
-
         paymentMethod: 'upi',
-        totalAmount: 0,
+        totalAmount: totalAmount,
         coinsEarned: 25,
         walletDeducted: 0,
         sessions:
@@ -524,10 +703,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             bookingType == 'battery_swap'
                 ? _userController.swaps + 1
                 : _userController.swaps,
-        coins: _userController.coins + 25,
+        coins: _userController.coins + 25 - totalAmount,
       );
 
-      setState(() => _isLoading = false);
+      // setState(() {
+      //   _isLoading = false;
+      //   //_userController.coins = _userController.coins - totalAmount;
+      // });
 
       if (result['success']) {
         // Save booking to local DB for offline access
@@ -539,17 +721,53 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           'bookingType': bookingType,
           'date': info['date'] ?? 'Today',
           'timeSlot': info['timeSlot'] ?? '10:00 AM',
-          'status': 'confirmed',
-          'totalAmount': 500,
+          'chargingType': info['chargingType'] ?? 'AC Fast',
+          'connector': info['connector'] ?? 'Type 2',
+          'estimatedCharge': info['estimatedCharge'] ?? 10,
+          'status': 'pending',
+          'totalAmount': totalAmount,
           'coinsEarned': 25,
           'createdAt': DateTime.now().toUtc().toIso8601String(),
           'syncedToServer': 1,
         });
 
+        final userDoc = FirebaseFirestore.instance
+            .collection('users')
+            .doc(_userController.uid);
+
+        final updatedCoins = _userController.coins + 25 - totalAmount;
+        final updatedSessions =
+            bookingType == 'charging'
+                ? _userController.sessions + 1
+                : _userController.sessions;
+        final updatedSwaps =
+            bookingType == 'battery_swap'
+                ? _userController.swaps + 1
+                : _userController.swaps;
+
+        await userDoc.update({
+          'coins': updatedCoins,
+          'sessions': updatedSessions,
+          'swaps': updatedSwaps,
+        });
+        _userController.updateUserStats(
+          newSessions: updatedSessions,
+          newSwaps: updatedSwaps,
+          newCoins: updatedCoins,
+        );
+
+        _userController.coins = updatedCoins;
+        _userController.sessions = updatedSessions;
+        _userController.swaps = updatedSwaps;
+        setState(() {
+          _isLoading = false;
+          //_userController.coins = _userController.coins - totalAmount;
+        });
         _addBotMessage(
           '🎉 Booking confirmed!\n\n'
           '📋 Booking ID: ${result['bookingId']}\n'
-          '💰 You earned 25 coins!\n\n'
+          '💰 Total:  $totalAmount coins\n'
+          '🎁 You earned 25 coins!\n\n'
           'Check your bookings in the app.',
         );
       } else {
@@ -562,102 +780,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       _addBotMessage('Error creating booking. Please try again.');
     }
   }
-
-  // Future<void> _confirmBooking(
-  //   String bookingType,
-  //   Map<String, dynamic> info,
-  //   dynamic station,
-  // ) async {
-  //   setState(() => _isLoading = true);
-
-  //   try {
-  //     // ✅ Fetch pricePerKwh from Firestore
-  //     final docSnapshot =
-  //         await FirebaseFirestore.instance
-  //             .collection('stations')
-  //             .doc(station.markerID.value)
-  //             .get();
-
-  //     int price = 0;
-  //     if (docSnapshot.exists && docSnapshot.data() != null) {
-  //       price = (docSnapshot.data()!['price'] ?? 0).toDouble();
-  //     }
-
-  //     // ✅ Calculate totalAmount
-  //     int estimatedCharge =
-  //         int.tryParse(info['estimatedCharge']?.toString() ?? '0') ?? 0;
-  //     int totalAmount = estimatedCharge * price;
-
-  //     log('💰 Station price per kWh: $price');
-  //     log('🔋 Estimated charge: $estimatedCharge');
-  //     log('💸 Total amount: $totalAmount');
-
-  //     // ✅ Send data to webhook (n8n)
-  //     final result = await _geminiService.sendBookingToN8N(
-  //       bookingType: bookingType,
-  //       userId: _userController.uid,
-  //       userName: '${_userController.firstName} ${_userController.lastName}',
-  //       userEmail: _userController.email,
-  //       stationName: station.name,
-  //       stationAddress: station.address,
-  //       date: info['date'] ?? 'Today',
-  //       timeSlot: info['timeSlot'] ?? '10:00 AM',
-  //       chargingType: info['chargingType'] ?? 'Fast',
-  //       connector: info['connector'] ?? 'CCS2',
-  //       estimatedCharge: info['estimatedCharge'],
-  //       vehicleModel: info['vehicleModel'] ?? 'EV',
-  //       batteryType:
-  //           bookingType == 'battery_swap' ? info['vehicleModel'] : null,
-  //       estimatedTime: bookingType == 'battery_swap' ? 15 : null,
-  //       paymentMethod: 'upi',
-  //       totalAmount: totalAmount, // ✅ Dynamic total now
-  //       coinsEarned: 25,
-  //       walletDeducted: 0,
-  //       sessions:
-  //           bookingType == 'charging'
-  //               ? _userController.sessions + 1
-  //               : _userController.sessions,
-  //       swaps:
-  //           bookingType == 'battery_swap'
-  //               ? _userController.swaps + 1
-  //               : _userController.swaps,
-  //       coins: _userController.coins + 25,
-  //     );
-
-  //     setState(() => _isLoading = false);
-
-  //     if (result['success']) {
-  //       await _dbHelper.saveBooking({
-  //         'bookingId': result['bookingId'],
-  //         'userId': _userController.uid,
-  //         'stationId': station.markerID.value,
-  //         'stationName': station.name,
-  //         'bookingType': bookingType,
-  //         'date': info['date'] ?? 'Today',
-  //         'timeSlot': info['timeSlot'] ?? '10:00 AM',
-  //         'status': 'confirmed',
-  //         'totalAmount': totalAmount,
-  //         'coinsEarned': 25,
-  //         'createdAt': DateTime.now().toUtc().toIso8601String(),
-  //         'syncedToServer': 1,
-  //       });
-
-  //       _addBotMessage(
-  //         '🎉 Booking confirmed!\n\n'
-  //         '📋 Booking ID: ${result['bookingId']}\n'
-  //         '💰 Estimated: ₹${totalAmount.toStringAsFixed(2)}\n'
-  //         '💎 You earned 25 coins!\n\n'
-  //         'Check your bookings in the app.',
-  //       );
-  //     } else {
-  //       _addBotMessage('❌ Booking failed: ${result['error']}');
-  //     }
-  //   } catch (e) {
-  //     setState(() => _isLoading = false);
-  //     log("❌ Booking error: $e");
-  //     _addBotMessage('Error creating booking. Please try again.');
-  //   }
-  // }
 
   @override
   void dispose() {

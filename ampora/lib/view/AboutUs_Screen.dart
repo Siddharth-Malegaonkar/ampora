@@ -126,13 +126,18 @@ class AboutScreen extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(60),
-                      child: Image.asset(
-                        'assets/images/shashisir.jpg', // move your image to assets/images/
-                        height: 100,
-                        width: 100,
-                        fit: BoxFit.cover,
+                      child: Transform.translate(
+                        offset: const Offset(0, 0.05),
+                        child: Image.asset(
+                          'assets/images/shashisir.jpg',
+                          height: 120, // slightly larger
+                          width: 120,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        ),
                       ),
                     ),
+
                     const SizedBox(height: 16),
                     const Text(
                       "Guided by wisdom, inspired by passion 💫",
@@ -176,7 +181,7 @@ class AboutScreen extends StatelessWidget {
                 child: const Column(
                   children: [
                     Text(
-                      "Developed with ❤️ by",
+                      "Developed with ❤ by",
                       style: TextStyle(color: Colors.grey, fontSize: 13),
                     ),
                     SizedBox(height: 8),
