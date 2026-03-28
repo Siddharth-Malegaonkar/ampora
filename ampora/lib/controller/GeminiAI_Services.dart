@@ -382,12 +382,12 @@ Example inputs:
       log('📤 Sending booking to n8n: $bookingData');
 
       final res = await http.post(
-        Uri.parse("https://gridxampora.app.n8n.cloud/webhook/apmora_booking"),
+        Uri.parse("https://siddharth7.app.n8n.cloud/webhook/ampora_booking"),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(bookingData),
       );
 
-      log('📡 n8n Response: ${res.statusCode}');
+      log(' n8n Response: ${res.statusCode}');
 
       if (res.statusCode == 200) {
         log(' Booking sent successfully: ${res.body}');

@@ -431,27 +431,27 @@ class _AddCoinsScreenState extends State<AddCoinsScreen> {
                               color: Colors.black87,
                             ),
                           ),
-                          if (package['bonus'] > 0) ...[
-                            SizedBox(width: 8),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.green.shade100,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '+${package['bonus']} Bonus',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.green.shade700,
-                                ),
-                              ),
-                            ),
-                          ],
+                          // if (package['bonus'] > 0) ...[
+                          //   SizedBox(width: 8),
+                          //   Container(
+                          //     padding: EdgeInsets.symmetric(
+                          //       horizontal: 5,
+                          //       vertical: 4,
+                          //     ),
+                          //     decoration: BoxDecoration(
+                          //       color: Colors.green.shade100,
+                          //       borderRadius: BorderRadius.circular(8),
+                          //     ),
+                          //     child: Text(
+                          //       '+${package['bonus']} Bonus',
+                          //       style: TextStyle(
+                          //         fontSize: 11,
+                          //         fontWeight: FontWeight.w600,
+                          //         color: Colors.green.shade700,
+                          //       ),
+                          //     ),
+                          //   ),
+                          // ],
                         ],
                       ),
                       SizedBox(height: 4),

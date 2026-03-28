@@ -121,11 +121,20 @@ class _AlertsPageState extends State<AlertsScreen> {
     return 'Booking Update';
   }
 
-  String _formatTime(Timestamp? timestamp) {
+  String _formatTime(dynamic timestamp) {
     if (timestamp == null) return 'Just now';
 
+    DateTime time;
+
+    if (timestamp is Timestamp) {
+      time = timestamp.toDate();
+    } else if (timestamp is String) {
+      time = DateTime.parse(timestamp);
+    } else {
+      return 'Just now';
+    }
+
     final now = DateTime.now();
-    final time = timestamp.toDate();
     final difference = now.difference(time);
 
     if (difference.inMinutes < 1) {
@@ -137,7 +146,8 @@ class _AlertsPageState extends State<AlertsScreen> {
     } else if (difference.inDays < 7) {
       return '${difference.inDays} day${difference.inDays > 1 ? 's' : ''} ago';
     } else {
-      return '${(difference.inDays / 7).floor()} week${(difference.inDays / 7).floor() > 1 ? 's' : ''} ago';
+      final weeks = (difference.inDays / 7).floor();
+      return '$weeks week${weeks > 1 ? 's' : ''} ago';
     }
   }
 
