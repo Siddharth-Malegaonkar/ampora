@@ -1,0 +1,33 @@
+{
+    "project_info":  {
+                         "project_number":  "785635607235",
+                         "project_id":  "ampora-244ad",
+                         "storage_bucket":  "ampora-244ad.firebasestorage.app"
+                     },
+    "client":  [
+                   {
+                       "client_info":  {
+                                           "mobilesdk_app_id":  "1:785635607235:android:e4b2e8c4cf5725ab5cd876",
+                                           "android_client_info":  {
+                                                                       "package_name":  "com.example.ampora"
+                                                                   }
+                                       },
+                       "oauth_client":  [
+
+                                        ],
+                       "api_key":  [
+                                       {
+                                           "current_key":  "REPLACE_WITH_RESTRICTED_FIREBASE_API_KEY"
+                                       }
+                                   ],
+                       "services":  {
+                                        "appinvite_service":  {
+                                                                  "other_platform_oauth_client":  [
+
+                                                                                                  ]
+                                                              }
+                                    }
+                   }
+               ],
+    "configuration_version":  "1"
+}

@@ -5,9 +5,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:ampora/local_secrets.dart';
 
 class GeminiService {
-  final String apiKey = 'REMOVED_GOOGLE_API_KEY';
+  final String apiKey = geminiApiKey;
   late final GenerativeModel _model;
 
   GeminiService() {

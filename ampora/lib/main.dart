@@ -4,12 +4,13 @@ import 'package:ampora/view/Splash_Screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ampora/local_secrets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: FirebaseOptions(
-      apiKey: "REMOVED_GOOGLE_API_KEY",
+      apiKey: firebaseApiKey,
       appId: "1:785635607235:android:e4b2e8c4cf5725ab5cd876",
       messagingSenderId: "785635607235",
       projectId: "ampora-244ad",
